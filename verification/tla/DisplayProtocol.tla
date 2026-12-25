@@ -1,6 +1,7 @@
 ---------------------------- MODULE DisplayProtocol ----------------------------
-\* Abstract state machine for Dreadnought Phase 001 OutputRegistry hotplug topology
-\* and Phase 002 client isolation, exclusive focus, and brokered global shortcuts.
+\* Abstract state machine for Dreadnought Phase 001 OutputRegistry hotplug topology,
+\* Phase 002 client isolation, exclusive focus, and brokered global shortcuts,
+\* and Phase 003 single batched IPC frame commit per surface per frame.
 
 EXTENDS FiniteSets, Naturals, Sequences
 
@@ -16,12 +17,16 @@ VARIABLES
     shortcutOwner,      \* Active winning registrant per chord, or "none"
     shortcutIsSystem,   \* True when winning chord belongs to the window manager
     lastRawTarget,      \* Last surface receiving a raw input event, or "none"
-    lastShortcutTarget  \* Last client receiving a shortcut activation, or "none"
+    lastShortcutTarget, \* Last client receiving a shortcut activation, or "none"
+    frameStage,         \* Per-surface frame batching stage in {"idle", "recording", "committed"}
+    frameIpcMsgs        \* IPC commit messages emitted for active frame (0 or 1)
 
 vars == <<connected, generation, events, surfOwner, creatorHistory,
-          focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
+          focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
+          frameStage, frameIpcMsgs>>
 
 EventKinds == {"connected", "removed"}
+FrameStages == {"idle", "recording", "committed"}
 
 TypeOK ==
     /\ connected \subseteq Outputs
@@ -38,6 +43,8 @@ TypeOK ==
     /\ shortcutIsSystem \in [Chords -> BOOLEAN]
     /\ lastRawTarget \in Surfaces \cup {"none"}
     /\ lastShortcutTarget \in Clients \cup {"none"}
+    /\ frameStage \in [Surfaces -> FrameStages]
+    /\ frameIpcMsgs \in [Surfaces -> {0, 1}]
 
 Init ==
     /\ connected = {}
@@ -50,6 +57,8 @@ Init ==
     /\ shortcutIsSystem = [k \in Chords |-> FALSE]
     /\ lastRawTarget = "none"
     /\ lastShortcutTarget = "none"
+    /\ frameStage = [s \in Surfaces |-> "idle"]
+    /\ frameIpcMsgs = [s \in Surfaces |-> 0]
 
 ConnectOutput(o) ==
     /\ o \in Outputs
@@ -60,7 +69,7 @@ ConnectOutput(o) ==
           /\ generation' = [generation EXCEPT ![o] = nextGen]
           /\ events' = Append(events, [output |-> o, kind |-> "connected", gen |-> nextGen])
     /\ UNCHANGED <<surfOwner, creatorHistory, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget>>
+                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
 
 RemoveOutput(o) ==
     /\ o \in connected
@@ -69,13 +78,14 @@ RemoveOutput(o) ==
     /\ generation' = generation
     /\ events' = Append(events, [output |-> o, kind |-> "removed", gen |-> generation[o]])
     /\ UNCHANGED <<surfOwner, creatorHistory, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget>>
+                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
 
 ConsumeEvent ==
     /\ Len(events) > 0
     /\ events' = Tail(events)
     /\ UNCHANGED <<connected, generation, surfOwner, creatorHistory, focused,
-                   shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
+                   shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
+                   frameStage, frameIpcMsgs>>
 
 CreateSurface(c, s) ==
     /\ surfOwner[s] = "none"
@@ -83,7 +93,7 @@ CreateSurface(c, s) ==
     /\ surfOwner' = [surfOwner EXCEPT ![s] = c]
     /\ creatorHistory' = [creatorHistory EXCEPT ![s] = c]
     /\ UNCHANGED <<connected, generation, events, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget>>
+                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
 
 FocusSurface(s) ==
     /\ surfOwner[s] # "none"
@@ -91,38 +101,59 @@ FocusSurface(s) ==
     /\ lastRawTarget' = "none"
     /\ lastShortcutTarget' = "none"
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   shortcutOwner, shortcutIsSystem>>
+                   shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
 
 DeliverRawInput ==
     /\ focused # "none"
     /\ lastRawTarget' = focused
     /\ lastShortcutTarget' = "none"
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem>>
+                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
 
 RegisterClientShortcut(c, k) ==
     /\ shortcutOwner[k] = "none"
     /\ shortcutOwner' = [shortcutOwner EXCEPT ![k] = c]
     /\ shortcutIsSystem' = [shortcutIsSystem EXCEPT ![k] = FALSE]
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, lastRawTarget, lastShortcutTarget>>
+                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
 
 RegisterSystemShortcut(c, k) ==
     /\ (shortcutOwner[k] = "none") \/ (~shortcutIsSystem[k])
     /\ shortcutOwner' = [shortcutOwner EXCEPT ![k] = c]
     /\ shortcutIsSystem' = [shortcutIsSystem EXCEPT ![k] = TRUE]
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, lastRawTarget, lastShortcutTarget>>
+                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
 
 TriggerShortcut(k) ==
     /\ shortcutOwner[k] # "none"
     /\ lastRawTarget' = "none"
     /\ lastShortcutTarget' = shortcutOwner[k]
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem>>
+                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
 
-\* Mutant action retained commented for non-vacuity reference:
-\* StealSurface(c, s) == surfOwner[s] # "none" /\ surfOwner[s] # c /\ surfOwner' = [surfOwner EXCEPT ![s] = c]
+RecordDrawCommand(s) ==
+    /\ surfOwner[s] # "none"
+    /\ frameStage[s] = "idle"
+    /\ frameStage' = [frameStage EXCEPT ![s] = "recording"]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameIpcMsgs>>
+
+CommitFrameBatch(s) ==
+    /\ surfOwner[s] # "none"
+    /\ frameStage[s] = "recording"
+    /\ frameIpcMsgs[s] = 0
+    /\ frameStage' = [frameStage EXCEPT ![s] = "committed"]
+    /\ frameIpcMsgs' = [frameIpcMsgs EXCEPT ![s] = 1]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
+
+RetireCommittedFrame(s) ==
+    /\ frameStage[s] = "committed"
+    /\ frameStage' = [frameStage EXCEPT ![s] = "idle"]
+    /\ frameIpcMsgs' = [frameIpcMsgs EXCEPT ![s] = 0]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
 
 Next ==
     \/ \E o \in Outputs : ConnectOutput(o)
@@ -134,6 +165,9 @@ Next ==
     \/ \E c \in Clients, k \in Chords : RegisterClientShortcut(c, k)
     \/ \E c \in Clients, k \in Chords : RegisterSystemShortcut(c, k)
     \/ \E k \in Chords : TriggerShortcut(k)
+    \/ \E s \in Surfaces : RecordDrawCommand(s)
+    \/ \E s \in Surfaces : CommitFrameBatch(s)
+    \/ \E s \in Surfaces : RetireCommittedFrame(s)
 
 Spec == Init /\ [][Next]_vars
 
@@ -160,6 +194,15 @@ ShortcutPrivacyHolds ==
 
 ShortcutSingleWinner ==
     \A k \in Chords : (shortcutOwner[k] = "none") \/ (shortcutOwner[k] \in Clients)
+
+AtMostOneIpcCommitPerFrame ==
+    \A s \in Surfaces : frameIpcMsgs[s] <= 1
+
+CommittedImpliesSingleBatchMsg ==
+    \A s \in Surfaces : (frameStage[s] = "committed") <=> (frameIpcMsgs[s] = 1)
+
+UnownedSurfaceNeverCommits ==
+    \A s \in Surfaces : (surfOwner[s] = "none") => (frameStage[s] = "idle" /\ frameIpcMsgs[s] = 0)
 
 StateBound ==
     \A o \in Outputs : generation[o] <= 1

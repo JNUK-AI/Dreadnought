@@ -35,7 +35,7 @@ See [PLAN.md](PLAN.md) for the complete `8`-region, `9`-parent, `53`-leaf requir
 | :--- | :--- | :--- |
 | `001` | Foundation, `SysML` models, wire `IDL`, and driver contracts | `COMPLETED` |
 | `002` | Client session isolation, input focus, and shortcut broker | `COMPLETED` |
-| `003` | Bounded `IPC` transport, multi-region buffers, and tile damage | `PLANNED` |
+| `003` | Bounded `IPC` transport, multi-region buffers, and tile damage | `COMPLETED` |
 | `004` | Colour management, linear blending, and per-output calibration | `PLANNED` |
 | `005` | Tear-free atomic presentation, swapchain leases, and multi-output `VBlank` | `PLANNED` |
 | `006` | Split-process window manager, multi-monitor workspaces, hybrid layout, and `SSD` chrome | `PLANNED` |

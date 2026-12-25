@@ -1,10 +1,10 @@
 # Trusted Computing Base (`TCB`) Assumptions
 
-This document records the minimal trusted computing base assumptions for **Dreadnought** Phase `001`.
+This document records the minimal trusted computing base assumptions for **Dreadnought**.
 
 ## Summary
 
-`Dreadnought` adds `0 B` to the `VictoriOS` `Ring-0` kernel `TCB`. All protocol codecs, output registry logic, and framebuffer drivers execute in `Ring-3` userspace.
+`Dreadnought` adds `0 B` to the `VictoriOS` `Ring-0` kernel `TCB`. All protocol codecs, isolation registries, transport allocators, and framebuffer drivers execute in `Ring-3` userspace.
 
 ## Audited `TCB` Files
 
@@ -12,6 +12,9 @@ This document records the minimal trusted computing base assumptions for **Dread
 
 ## Platform Assumptions
 
-- `VictoriOS` enforces `kMaxSharedRegionPages = 1024` (`4194304 B` per region) and `kMaxSharedRegions = 64` system-wide.
+- `VictoriOS` keeps `kMaxSharedRegionPages = 1024` (`4194304 B` per region) and `kMaxSharedRegions = 64` system-wide without kernel edits.
+- The display server enforces a `48`-region display pool cap and preserves `16` system regions for `VFS`, `POSIX`, and network services.
+- Surface frames compose up to `16` shared-memory segments (`67108864 B` ceiling) rather than raising the kernel region cap.
+- `kFlagSharedMaxWrite` seals shared-page write rights after submission, modelled in `SharedBuffer` read-only sealing.
 - Userspace callers cannot forge `VictoriOS` kernel-stamped `IPC` metadata (`badge`, `senderTid`, `senderTgid`).
 - `C++23` host compiler toolchains (`clang++`, `g++`), `Z3`, `TLC`, and `ESBMC` form the offline verification toolchain pinned in `verification/toolchain.lock`.

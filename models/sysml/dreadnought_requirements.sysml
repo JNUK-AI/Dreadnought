@@ -90,6 +90,94 @@ package DreadnoughtRequirements {
         }
     }
 
+    requirement def <'REQ-DS-003'> TransportBounds {
+        doc /* The standard shall bound inter-process communication messages per frame. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Transport Bounds";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-01'> FrameBatching :> TransportBounds {
+        doc /* The protocol shall batch drawing commands once per frame. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Frame Batching";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-02'> SharedMemoryBuffers :> TransportBounds {
+        doc /* The protocol shall transfer pixel buffers through shared memory. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Shared Memory Buffers";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-03'> CapabilityControlChannel :> TransportBounds {
+        doc /* The protocol shall carry control messages over one capability-checked inter-process communication endpoint. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Capability Control Channel";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-04'> MultiRegionFrameBuffers :> TransportBounds {
+        doc /* The buffer allocator shall compose surface frames from at most 16 shared-memory segments of at most 4194304 B each. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Multi-Region Buffers";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-05'> SubRegionSliceArenas :> TransportBounds {
+        doc /* The buffer arena shall pack multiple small surface slices within one shared-memory region using aligned byte offsets. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Sub-Region Arenas";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-06'> DisplayRegionQuotas :> TransportBounds {
+        doc /* The display server shall enforce a 48-region total display cap and a configurable per-client shared-region quota. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Region Quotas";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-003-07'> TileAlignedDamageCoalescing :> TransportBounds {
+        doc /* The frame batcher shall coalesce surface updates into at most 32 tile-aligned 64x64 pixel damage rectangles per submission. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 3: Tile Damage Coalescing";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
     requirement def <'REQ-DS-004'> VerifiableArchitecture {
         doc /* The standard shall keep the trusted computing base minimal. */
         @NormativeRef {

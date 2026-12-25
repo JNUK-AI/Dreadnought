@@ -134,6 +134,134 @@ package DreadnoughtVerification {
         }
     }
 
+    verification def VerifyTransportBounds {
+        doc /* Parent trace covering bounded IPC commits, multi-region buffers, arenas, quotas, and tile damage. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/FrameBatch.hpp, include/dreadnought/transport/SharedBuffer.hpp, include/dreadnought/transport/ControlEndpoint.hpp, include/dreadnought/transport/MultiRegionBuffer.hpp, include/dreadnought/transport/SubRegionArena.hpp, include/dreadnought/transport/RegionQuotaTracker.hpp, include/dreadnought/transport/DamageAccumulator.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, integration, performance, security, resilience";
+            testTargets = "unit_transport, integration_transport_ipc, performance_transport_budget, security_transport_quota, resilience_transport_faults";
+        }
+    }
+
+    verification def VerifyFrameBatching {
+        doc /* Verifies single batched IPC commit per frame per surface. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-01";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/FrameBatch.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, performance, coverage";
+            testTargets = "unit_transport, performance_transport_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifySharedMemoryBuffers {
+        doc /* Verifies shared-memory pixel views, stride bounds, and read-only sealing. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-02";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/SharedBuffer.hpp";
+            bmcProof = "verification/bmc/SharedBufferBmc.cpp";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, integration, performance, coverage";
+            testTargets = "unit_transport, integration_transport_ipc, performance_transport_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifyCapabilityControlChannel {
+        doc /* Verifies capability-checked control endpoint validation of kernel metadata and wire headers. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-03";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/ControlEndpoint.hpp";
+            smtProof = "verification/smt/REQ-DS-003-03.py";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, integration, security, resilience, coverage";
+            testTargets = "unit_transport, integration_transport_ipc, security_transport_quota, resilience_transport_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyMultiRegionFrameBuffers {
+        doc /* Verifies multi-region frame composition across up to 16 bounded shared-memory segments. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-04";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/MultiRegionBuffer.hpp";
+            smtProof = "verification/smt/REQ-DS-003-04.py";
+            bmcProof = "verification/bmc/MultiRegionBufferBmc.cpp";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, integration, performance, coverage";
+            testTargets = "unit_transport, integration_transport_ipc, performance_transport_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifySubRegionSliceArenas {
+        doc /* Verifies aligned, non-overlapping sub-region slice allocation inside one shared region. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-05";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/SubRegionArena.hpp";
+            bmcProof = "verification/bmc/SubRegionArenaBmc.cpp";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, fuzz, coverage";
+            testTargets = "unit_transport, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyDisplayRegionQuotas {
+        doc /* Verifies the 48-region display pool cap and per-client shared-region quotas. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-06";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/RegionQuotaTracker.hpp";
+            smtProof = "verification/smt/REQ-DS-003-06.py";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_transport, security_transport_quota, resilience_transport_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyTileAlignedDamageCoalescing {
+        doc /* Verifies outward 64x64 tile snapping and bounded coalescing into at most 32 damage rectangles. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-003-07";
+            parentRequirementId = "REQ-DS-003";
+            subsystem = "Transport";
+            status = "verified";
+            targetPhase = "Phase 3";
+            component = "include/dreadnought/transport/DamageAccumulator.hpp";
+            bmcProof = "verification/bmc/DamageAccumulatorBmc.cpp";
+            runtimeTest = "tests/host/TestPhase003Transport.cpp";
+            testCategories = "unit, performance, fuzz, coverage";
+            testTargets = "unit_transport, performance_transport_budget, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
     verification def VerifyVerifiableArchitecture {
         doc /* Parent trace covering Phase 001 architecture, wire IDL, and Ring-3 driver contracts. */
         @VerificationTrace {

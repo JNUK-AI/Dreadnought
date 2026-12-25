@@ -25,15 +25,20 @@ package DreadnoughtArchitecture {
         doc /* Capability descriptors, surface confidentiality, exclusive input focus, and shortcut broker. */
     }
 
+    part def TransportModule {
+        doc /* Batched frame commits, shared-memory views, control endpoint, multi-region buffers, arenas, quotas, and tile damage. */
+    }
+
     part def DriverModule {
         doc /* Abstract scanout contract, Ring-3 linear framebuffer driver, and output registry. */
     }
 
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring architecture DAG, proto, isolation, and driver modules. */
+        doc /* Top-level composition wiring architecture DAG, proto, isolation, transport, and driver modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
         part isolation : IsolationModule;
+        part transport : TransportModule;
         part driver : DriverModule;
     }
 

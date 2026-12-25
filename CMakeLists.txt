@@ -23,6 +23,11 @@ target_link_libraries(dreadnought_phase002_tests PRIVATE dreadnought GTest::gtes
 target_compile_options(dreadnought_phase002_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME unit_phase002_isolation COMMAND dreadnought_phase002_tests)
 
+add_executable(dreadnought_phase003_tests tests/host/TestPhase003Transport.cpp)
+target_link_libraries(dreadnought_phase003_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase003_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase003_transport COMMAND dreadnought_phase003_tests)
+
 add_test(
     NAME idl_bindings_check
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_bindings.py" --check
@@ -41,4 +46,5 @@ vanguard_register_gates(
     ENABLE_DAG
     ENABLE_TEST_MATRIX
     ENABLE_CODE_STANDARDS
+    ENABLE_COMMIT_REPORT
 )
