@@ -1,0 +1,31 @@
+# Agent Engineering Guide
+
+This guide defines mandatory rules for contributors and automated agents working on **Dreadnought**. The project delivers a formally verified `C++23` display protocol standard and split-process window management stack driven by `SysML` v2 and `Vanguard`.
+
+## Mandatory Engineering Rules
+
+- **Model-First `SysML` v2:** Update `models/sysml/` before adding or changing headers. Add direct `doc /* ... */` text to every `package` and `def`, and wire every definition to a usage.
+- **Normative Citations:** Tag every `requirement def` with `@NormativeRef` (`standard`, `volume`, `clause`, `normType`, `uri`) pointing to `docs/display-standard.md`.
+- **Single Wire `IDL`:** Edit `idl/display.idl` first and regenerate `IdlSchema.hpp` and `Bindings.hpp` with `python3 tools/gen_bindings.py --write`.
+- **Zero `Ring-0` Growth:** Keep all drivers, compositor logic, `wm` policy, and `displaycal` authentication in `Ring-3`.
+- **Formal Proofs:** Pair every requirement with `Z3` `SMT` (`unsat`, `sat`, mutant `sat`), `TLA+`/`TLC`, or `ESBMC` (`VANGUARD_VACUITY_PROBE`) proofs.
+- **Clean Code and `MISRA C++:2023`:** Follow `tools/vanguard/rules/CODING_STANDARDS.md`. Keep functions `<= 50` lines, `<= 5` parameters, `<= 4` nesting levels, and `<= 12` complexity. Match namespaces to directory paths.
+- **Acyclic `DAG`:** Keep all `include/dreadnought/<module>/` headers strictly within the `ModuleDagSpec` topological order.
+- **Doxygen and Style:** Add `///` Doxygen comments to every declaration. Write active British English `ASD-STE100` prose of `<= 25` words (`<= 20` procedural) with metric `SI` units (`B`, `kB`, `MB`, `ms`, `s`, `Hz`).
+- **Coverage and Sanitisers:** Maintain `gcov` at `>= 90%` lines, `>= 95%` functions, and `>= 70%` branches (`>= 80%` lines and `>= 60%` branches per file). Keep `ASan`/`UBSan` and `libFuzzer` suites green.
+- **Commit Reports:** Include a `docs/reports/commits/YYYY-MM-DD-<slug>.md` report with an Executive Summary, Mermaid and `SVG` visuals, and LaTeX maths for substantive commits.
+
+## Mandatory Verification Commands
+
+```bash
+python3 tools/gen_bindings.py --check
+python3 tools/vanguard/vanguard.py format .
+python3 tools/vanguard/vanguard.py dag .
+python3 tools/vanguard/vanguard.py doxygen . build
+python3 tools/vanguard/vanguard.py ste100 . build
+python3 tools/vanguard/vanguard.py code-standards . build
+python3 tools/vanguard/vanguard.py coverage . build
+python3 tools/vanguard/vanguard.py sanitisers . build
+python3 tools/vanguard/vanguard.py test-matrix . build
+python3 tools/vanguard/vanguard.py sysml-verify . build
+```

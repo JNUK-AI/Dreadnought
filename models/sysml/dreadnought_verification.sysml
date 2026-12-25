@@ -1,0 +1,248 @@
+package DreadnoughtVerification {
+    doc /* Formal verification traces linking Phase 001 and Phase 002 requirements to headers, proofs, and tests. */
+    private import VanguardNormative::*;
+
+    verification def VerifyClientIsolation {
+        doc /* Parent trace covering capability isolation, focus exclusivity, and brokered shortcuts. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/CapabilityDescriptor.hpp, include/dreadnought/isolation/SurfaceRegistry.hpp, include/dreadnought/isolation/InputFocusRouter.hpp, include/dreadnought/isolation/ShortcutRegistry.hpp, include/dreadnought/isolation/ShortcutDispatcher.hpp, include/dreadnought/isolation/ShortcutArbitrator.hpp, include/dreadnought/isolation/FocusKeyState.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, integration, security";
+            testTargets = "unit_isolation, integration_input_shortcuts, security_isolation";
+        }
+    }
+
+    verification def VerifyCapabilityDescriptors {
+        doc /* Verifies monotonic rights attenuation and generation tags for capability descriptors. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-01";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/CapabilityDescriptor.hpp";
+            smtProof = "verification/smt/REQ-DS-002-01.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, security, fuzz, coverage";
+            testTargets = "unit_isolation, security_isolation, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifySurfaceConfidentiality {
+        doc /* Verifies strict owner-badge checks blocking cross-client surface access. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-02";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/SurfaceRegistry.hpp";
+            smtProof = "verification/smt/REQ-DS-002-02.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_isolation, security_isolation, resilience_isolation_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyInputFocusExclusive {
+        doc /* Verifies single-surface exclusive routing of raw input events. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-03";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/InputFocusRouter.hpp";
+            smtProof = "verification/smt/REQ-DS-002-03.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, integration, security, coverage";
+            testTargets = "unit_isolation, integration_input_shortcuts, security_isolation, coverage_gcov";
+        }
+    }
+
+    verification def VerifyGlobalShortcutService {
+        doc /* Verifies broker-authenticated registration of consented global shortcuts. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-04";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/ShortcutRegistry.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, security, integration, coverage";
+            testTargets = "unit_isolation, security_isolation, integration_input_shortcuts, coverage_gcov";
+        }
+    }
+
+    verification def VerifyShortcutPrivacy {
+        doc /* Verifies shortcut activation notifications expose zero unrelated input events. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-05";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/ShortcutDispatcher.hpp";
+            smtProof = "verification/smt/REQ-DS-002-05.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, security, coverage";
+            testTargets = "unit_isolation, security_isolation, coverage_gcov";
+        }
+    }
+
+    verification def VerifyShortcutArbitration {
+        doc /* Verifies window manager priority and first-registered client precedence on duplicates. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-06";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/ShortcutArbitrator.hpp";
+            smtProof = "verification/smt/REQ-DS-002-06.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_isolation, integration_input_shortcuts, coverage_gcov";
+        }
+    }
+
+    verification def VerifyFocusLossStateReset {
+        doc /* Verifies pressed key state clears before transferring focus to a new surface. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-002-07";
+            parentRequirementId = "REQ-DS-002";
+            subsystem = "Isolation";
+            status = "verified";
+            targetPhase = "Phase 2";
+            component = "include/dreadnought/isolation/FocusKeyState.hpp";
+            bmcProof = "verification/bmc/FocusKeyStateBmc.cpp";
+            runtimeTest = "tests/host/TestPhase002Isolation.cpp";
+            testCategories = "unit, integration, resilience, coverage";
+            testTargets = "unit_isolation, integration_input_shortcuts, resilience_isolation_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyVerifiableArchitecture {
+        doc /* Parent trace covering Phase 001 architecture, wire IDL, and Ring-3 driver contracts. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004";
+            subsystem = "Architecture";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/driver/FramebufferDriver.hpp, include/dreadnought/proto/IdlSchema.hpp, include/dreadnought/proto/Bindings.hpp, include/dreadnought/proto/OutputGeometryWire.hpp, include/dreadnought/driver/ScanoutBackend.hpp, include/dreadnought/driver/OutputRegistry.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, integration";
+            testTargets = "unit_foundation, integration_driver_bindings";
+        }
+    }
+
+    verification def VerifyUserspaceDrivers {
+        doc /* Verifies that FramebufferDriver executes strictly at Ring-3 privilege level. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-01";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Driver";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/driver/FramebufferDriver.hpp";
+            smtProof = "verification/smt/REQ-DS-004-01.py";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, security, integration, coverage";
+            testTargets = "unit_foundation, security_static, integration_driver_bindings, coverage_gcov";
+        }
+    }
+
+    verification def VerifySingleInterfaceDefinition {
+        doc /* Verifies that one authoritative IDL schema digest anchors the wire format. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-02";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Proto";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/proto/IdlSchema.hpp";
+            smtProof = "verification/smt/REQ-DS-004-02.py";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, fuzz, coverage";
+            testTargets = "unit_foundation, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyGeneratedBindings {
+        doc /* Verifies generated wire header encoding and decoding with ESBMC. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-03";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Proto";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/proto/Bindings.hpp";
+            bmcProof = "verification/bmc/WireSerialiseBmc.cpp";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, integration, fuzz, coverage";
+            testTargets = "unit_foundation, integration_driver_bindings, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyWireScaleAndCoordinateBounds {
+        doc /* Verifies 32-bit coordinate bounds and milli-scale density validation with Z3 and ESBMC. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-05";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Proto";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/proto/OutputGeometryWire.hpp";
+            smtProof = "verification/smt/REQ-DS-004-05.py";
+            bmcProof = "verification/bmc/OutputGeometryWireBmc.cpp";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, fuzz, coverage";
+            testTargets = "unit_foundation, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyScanoutBackendAbstraction {
+        doc /* Verifies abstract scanout backend isolation from direct hardware register access. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-06";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Driver";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/driver/ScanoutBackend.hpp";
+            smtProof = "verification/smt/REQ-DS-004-06.py";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, integration, security, coverage";
+            testTargets = "unit_foundation, integration_driver_bindings, security_static, coverage_gcov";
+        }
+    }
+
+    verification def VerifyMultiOutputRegistryAndHotplug {
+        doc /* Verifies multi-output registry capacity and topology event emission with TLC. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-07";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Driver";
+            status = "verified";
+            targetPhase = "Phase 1";
+            component = "include/dreadnought/driver/OutputRegistry.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase001Foundation.cpp";
+            testCategories = "unit, integration, resilience, coverage";
+            testTargets = "unit_foundation, integration_driver_bindings, resilience_faults, coverage_gcov";
+        }
+    }
+}

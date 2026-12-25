@@ -1,0 +1,44 @@
+cmake_minimum_required(VERSION 3.24)
+project(dreadnought LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+enable_testing()
+find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+find_package(GTest REQUIRED)
+
+add_library(dreadnought INTERFACE)
+target_include_directories(dreadnought INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+
+add_executable(dreadnought_phase001_tests tests/host/TestPhase001Foundation.cpp)
+target_link_libraries(dreadnought_phase001_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase001_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase001_foundation COMMAND dreadnought_phase001_tests)
+
+add_executable(dreadnought_phase002_tests tests/host/TestPhase002Isolation.cpp)
+target_link_libraries(dreadnought_phase002_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase002_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase002_isolation COMMAND dreadnought_phase002_tests)
+
+add_test(
+    NAME idl_bindings_check
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_bindings.py" --check
+)
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/Doxyfile.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/Doxyfile"
+    @ONLY
+)
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/tools/vanguard/cmake/VanguardGates.cmake")
+vanguard_register_gates(
+    VANGUARD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/vanguard"
+    CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/vanguard.toml"
+    ENABLE_DAG
+    ENABLE_TEST_MATRIX
+    ENABLE_CODE_STANDARDS
+)

@@ -1,0 +1,27 @@
+# Dreadnought Display Protocol Interface Definition Language (IDL)
+# Single authoritative wire format definition for Dreadnought (`REQ-DS-004-02`).
+
+protocol dreadnought_display
+version 1
+magic 0x44524E54
+header_bytes 32
+max_inline_bytes 256
+output_mode_bytes 24
+
+enum DisplayOp u64 {
+    CreateSurface = 0x601
+    DestroySurface = 0x602
+    AssignColourSpace = 0x603
+    SubmitFrameBatch = 0x604
+    AcquireSwapchainBuffer = 0x605
+    ReleaseSwapchainBuffer = 0x606
+    RegisterShortcut = 0x607
+    LoadCalibrationTable = 0x608
+    AttachWindowManager = 0x609
+    CommitLayoutTransaction = 0x60A
+    ConfigureSurface = 0x60B
+    AckConfigure = 0x60C
+    QueryOutputs = 0x60D
+    QuerySemanticTree = 0x60E
+    Shutdown = 0x6FF
+}

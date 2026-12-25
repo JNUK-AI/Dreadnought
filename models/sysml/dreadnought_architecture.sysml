@@ -1,0 +1,41 @@
+package DreadnoughtArchitecture {
+    doc /* Acyclic module DAG and Phase 001 structural architecture for Dreadnought. */
+    private import ScalarValues::*;
+
+    part def ModuleDagSpec {
+        doc /* Allowed direct dependency edges for all eleven Dreadnought modules. */
+        attribute protoDeps : String = "";
+        attribute colourDeps : String = "proto";
+        attribute isolationDeps : String = "proto";
+        attribute calibratorDeps : String = "proto, colour, isolation";
+        attribute transportDeps : String = "proto, isolation";
+        attribute driverDeps : String = "proto, transport";
+        attribute compositorDeps : String = "proto, colour, isolation, calibrator, transport, driver";
+        attribute wmDeps : String = "proto, colour, isolation, transport, driver, compositor";
+        attribute supervisionDeps : String = "proto, colour, isolation, calibrator, transport, driver, compositor, wm";
+        attribute a11yDeps : String = "proto, isolation, wm";
+        attribute conformanceDeps : String = "proto, colour, isolation, calibrator, transport, driver, compositor, wm, supervision, a11y";
+    }
+
+    part def ProtoModule {
+        doc /* Single IDL schema anchor, generated protocol bindings, and wire geometry validators. */
+    }
+
+    part def IsolationModule {
+        doc /* Capability descriptors, surface confidentiality, exclusive input focus, and shortcut broker. */
+    }
+
+    part def DriverModule {
+        doc /* Abstract scanout contract, Ring-3 linear framebuffer driver, and output registry. */
+    }
+
+    part def DreadnoughtPhase001System {
+        doc /* Top-level composition wiring architecture DAG, proto, isolation, and driver modules. */
+        part dag : ModuleDagSpec;
+        part proto : ProtoModule;
+        part isolation : IsolationModule;
+        part driver : DriverModule;
+    }
+
+    part dreadnoughtPhase001 : DreadnoughtPhase001System;
+}
