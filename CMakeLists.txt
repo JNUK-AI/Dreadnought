@@ -28,6 +28,11 @@ target_link_libraries(dreadnought_phase003_tests PRIVATE dreadnought GTest::gtes
 target_compile_options(dreadnought_phase003_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME unit_phase003_transport COMMAND dreadnought_phase003_tests)
 
+add_executable(dreadnought_phase004_tests tests/host/TestPhase004Colour.cpp)
+target_link_libraries(dreadnought_phase004_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase004_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase004_colour COMMAND dreadnought_phase004_tests)
+
 add_test(
     NAME idl_bindings_check
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_bindings.py" --check

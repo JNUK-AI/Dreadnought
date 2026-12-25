@@ -1,6 +1,137 @@
 package DreadnoughtVerification {
-    doc /* Formal verification traces linking Phase 001 and Phase 002 requirements to headers, proofs, and tests. */
+    doc /* Formal verification traces linking Phase 001 through Phase 004 requirements to headers, proofs, and tests. */
     private import VanguardNormative::*;
+
+    verification def VerifyColourManagement {
+        doc /* Parent trace covering colour spaces, linear-light blending, and per-output calibration. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001";
+            subsystem = "Colour";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/colour/ColourSpace.hpp, include/dreadnought/colour/CalibrationPipeline.hpp, include/dreadnought/calibrator/CalibrationAuthority.hpp, include/dreadnought/colour/LegacyColourFallback.hpp, include/dreadnought/colour/PixelEncoding.hpp, include/dreadnought/calibrator/CalibrationTableStore.hpp, include/dreadnought/calibrator/OutputCalibrationMap.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, integration, system, performance, security, resilience";
+            testTargets = "unit_colour, integration_colour_outputs, system_live_calibration, performance_tile_calibration, security_calibrator_auth, resilience_calibrator_faults";
+        }
+    }
+
+    verification def VerifySurfaceColourSpace {
+        doc /* Verifies unique colour space assignment for each active display surface. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-01";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Colour";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/colour/ColourSpace.hpp";
+            smtProof = "verification/smt/REQ-DS-001-01.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_colour, integration_colour_outputs, coverage_gcov";
+        }
+    }
+
+    verification def VerifyCalibrationOrdering {
+        doc /* Verifies dirty-tile calibration runs after compositing and before scanout. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-02";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Colour";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/colour/CalibrationPipeline.hpp";
+            smtProof = "verification/smt/REQ-DS-001-02.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, system, performance, coverage";
+            testTargets = "unit_colour, system_live_calibration, performance_tile_calibration, coverage_gcov";
+        }
+    }
+
+    verification def VerifyCalibratorPrivilege {
+        doc /* Verifies badge-authenticated restriction of calibration table loading. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-03";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Calibrator";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/calibrator/CalibrationAuthority.hpp";
+            smtProof = "verification/smt/REQ-DS-001-03.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_colour, security_calibrator_auth, resilience_calibrator_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyLegacySrgbFallback {
+        doc /* Verifies default sRGB colour space tagging for untagged client surfaces. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-04";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Colour";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/colour/LegacyColourFallback.hpp";
+            smtProof = "verification/smt/REQ-DS-001-04.py";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_colour, integration_colour_outputs, coverage_gcov";
+        }
+    }
+
+    verification def VerifyLinearLightBlending {
+        doc /* Verifies bounded fixed-point linear-light conversion for 8-bit and 10-bit pixels. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-05";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Colour";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/colour/PixelEncoding.hpp";
+            bmcProof = "verification/bmc/PixelEncodingBmc.cpp";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, fuzz, coverage";
+            testTargets = "unit_colour, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyBootIdentityAndLiveOverride {
+        doc /* Verifies boot-identity table availability and atomic live in-session replacements. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-06";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Calibrator";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/calibrator/CalibrationTableStore.hpp";
+            smtProof = "verification/smt/REQ-DS-001-06.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, integration, system, coverage";
+            testTargets = "unit_colour, integration_colour_outputs, system_live_calibration, coverage_gcov";
+        }
+    }
+
+    verification def VerifyPerOutputCalibrationBinding {
+        doc /* Verifies independent calibration table bindings per connected display output. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-001-07";
+            parentRequirementId = "REQ-DS-001";
+            subsystem = "Calibrator";
+            status = "verified";
+            targetPhase = "Phase 4";
+            component = "include/dreadnought/calibrator/OutputCalibrationMap.hpp";
+            smtProof = "verification/smt/REQ-DS-001-07.py";
+            runtimeTest = "tests/host/TestPhase004Colour.cpp";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_colour, integration_colour_outputs, coverage_gcov";
+        }
+    }
 
     verification def VerifyClientIsolation {
         doc /* Parent trace covering capability isolation, focus exclusivity, and brokered shortcuts. */

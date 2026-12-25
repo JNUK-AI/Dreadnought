@@ -63,6 +63,13 @@
     "UB",
     "JNUK",
     "AI",
-    "POSIX"
+    "POSIX",
+    "DCI",
+    "P3",
+    "BT",
+    "REC",
+    "EOTF",
+    "OETF",
+    "CLUT"
   ]
 }

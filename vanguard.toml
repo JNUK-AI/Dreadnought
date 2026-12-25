@@ -111,7 +111,7 @@ project_roots = ["include"]
 
 [[doxygen.ast_profiles]]
 name = "phase001"
-umbrella_header_dirs = ["include/dreadnought/proto", "include/dreadnought/isolation", "include/dreadnought/transport", "include/dreadnought/driver"]
+umbrella_header_dirs = ["include/dreadnought/proto", "include/dreadnought/colour", "include/dreadnought/isolation", "include/dreadnought/calibrator", "include/dreadnought/transport", "include/dreadnought/driver"]
 flags = ["-std=c++23", "-I{source_root}/include"]
 
 [ste100]
@@ -199,6 +199,12 @@ sources = ["tests/host/TestPhase003Transport.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
 flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
 
+[[sanitisers.test_suites]]
+name = "dreadnought_phase004_asan"
+sources = ["tests/host/TestPhase004Colour.cpp"]
+libs = ["-lgtest", "-lgtest_main", "-lpthread"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+
 [[sanitisers.fuzz_targets]]
 name = "fuzz_idl_wire"
 source = "tests/fuzz/FuzzIdlWire.cpp"
@@ -216,6 +222,12 @@ name = "fuzz_transport"
 source = "tests/fuzz/FuzzTransport.cpp"
 flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=256", "-seed=13", "-timeout=5"]
+
+[[sanitisers.fuzz_targets]]
+name = "fuzz_pixel_encoding"
+source = "tests/fuzz/FuzzPixelEncoding.cpp"
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+run_args = ["-runs=5000", "-max_len=128", "-seed=17", "-timeout=5"]
 
 [testing]
 profile = "full"
@@ -338,13 +350,59 @@ cmd = ["{build_dir}/dreadnought_phase003_tests", "--gtest_filter=*Phase003Fault*
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
 tests_run = 2
 
+[[testing.gates]]
+id = "unit_colour"
+category = "unit"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Unit*"]
+stdout_regex = "\\[  PASSED  \\] 4 tests\\."
+tests_run = 4
+
+[[testing.gates]]
+id = "integration_colour_outputs"
+category = "integration"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Integration*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "system_live_calibration"
+category = "system"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004System*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "performance_tile_calibration"
+category = "performance"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Perf*"]
+stdout_regex = "\\[  PASSED  \\] 1 test\\."
+tests_run = 1
+max_wall_s = 10.0
+max_rss_kb = 64000
+
+[[testing.gates]]
+id = "security_calibrator_auth"
+category = "security"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Security*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "resilience_calibrator_faults"
+category = "resilience"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Fault*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
 [[testing.waivers]]
 category = "smoke"
 rationale = "Deferred to Phase 008 when dreadnoughtctl and displayconf binaries land."
-
-[[testing.waivers]]
-category = "system"
-rationale = "Deferred to Phase 005 through Phase 008 full compositor and conformance end-to-end runs."
 
 [[testing.waivers]]
 category = "usability"

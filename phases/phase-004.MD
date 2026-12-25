@@ -11,7 +11,7 @@
 | Covered Regions | `R1` |
 | Prerequisite Phases | `001`, `002`, `003` |
 | Assigned Leaf Requirements | `REQ-DS-001-01`, `REQ-DS-001-02`, `REQ-DS-001-03`, `REQ-DS-001-04`, `REQ-DS-001-05`, `REQ-DS-001-06`, `REQ-DS-001-07` |
-| Status | `PLANNED` |
+| Status | `COMPLETED` |
 
 ## Objective
 
@@ -90,8 +90,8 @@ Phase `004` records phase-scoped progression notes for `smoke`, `usability`, and
 
 ## Exit Criteria Checklist
 
-- [ ] `SysML` v2 models updated and valid for all assigned requirements.
-- [ ] Every implementation file and top-level symbol carries `@satisfies REQ-DS-...` bindings.
-- [ ] All planned testing matrix gates pass with non-zero executed tests (or temporary phase progression recorded).
-- [ ] `ste100`, `code-standards`, and `sysml-verify` pass with exit code `0`.
-- [ ] Phase commit engineering report saved at `docs/reports/commits/YYYY-MM-DD-phase-004-colour.md`.
+- [x] `SysML` v2 models updated and valid for all assigned requirements.
+- [x] Every implementation file and top-level symbol carries `@satisfies REQ-DS-...` bindings.
+- [x] All planned testing matrix gates pass with non-zero executed tests (or temporary phase progression recorded).
+- [x] `ste100`, `code-standards`, and `sysml-verify` pass with exit code `0`.
+- [x] Phase commit engineering report saved at `docs/reports/commits/YYYY-MM-DD-phase-004-colour.md`.

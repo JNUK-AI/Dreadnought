@@ -21,8 +21,16 @@ package DreadnoughtArchitecture {
         doc /* Single IDL schema anchor, generated protocol bindings, and wire geometry validators. */
     }
 
+    part def ColourModule {
+        doc /* Colour space descriptors, legacy sRGB fallback, linear-light blending, and dirty-tile calibration pipeline. */
+    }
+
     part def IsolationModule {
         doc /* Capability descriptors, surface confidentiality, exclusive input focus, and shortcut broker. */
+    }
+
+    part def CalibratorModule {
+        doc /* Badge-authenticated calibration authority, identity-boot table store, and per-output calibration bindings. */
     }
 
     part def TransportModule {
@@ -34,10 +42,12 @@ package DreadnoughtArchitecture {
     }
 
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring architecture DAG, proto, isolation, transport, and driver modules. */
+        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, and driver modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
+        part colour : ColourModule;
         part isolation : IsolationModule;
+        part calibrator : CalibratorModule;
         part transport : TransportModule;
         part driver : DriverModule;
     }

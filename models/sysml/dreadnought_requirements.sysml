@@ -1,6 +1,94 @@
 package DreadnoughtRequirements {
-    doc /* Normative Phase 001 and Phase 002 requirements for the Dreadnought display protocol standard. */
+    doc /* Normative Phase 001 through Phase 004 requirements for the Dreadnought display protocol standard. */
     private import VanguardNormative::*;
+
+    requirement def <'REQ-DS-001'> ColourManagement {
+        doc /* The standard shall support professional colour management workflows. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Colour Management";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-01'> SurfaceColourSpace :> ColourManagement {
+        doc /* The protocol shall assign exactly one colour space to each surface. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Surface Colour Space";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-02'> CalibrationOrdering :> ColourManagement {
+        doc /* The compositor shall apply display calibration to each dirty composited tile before scanout. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Calibration Ordering";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-03'> CalibratorPrivilege :> ColourManagement {
+        doc /* The protocol shall restrict calibration table loading to one authenticated service. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Calibrator Privilege";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-04'> LegacySrgbFallback :> ColourManagement {
+        doc /* The protocol shall assign the default sRGB colour space to untagged client surfaces. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Legacy sRGB Fallback";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-05'> LinearLightBlending :> ColourManagement {
+        doc /* The colour pipeline shall convert 8-bit and 10-bit surface pixels into linear light before blending. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Linear-Light Blending";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-06'> BootIdentityAndLiveOverride :> ColourManagement {
+        doc /* The calibration table store shall load a default identity table at startup and accept live in-session replacements. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Boot Identity and Live Override";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-001-07'> PerOutputCalibrationBinding :> ColourManagement {
+        doc /* The calibration table store shall bind independent calibration tables to each connected display output. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 1: Per-Output Calibration";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
 
     requirement def <'REQ-DS-002'> ClientIsolation {
         doc /* The standard shall isolate client sessions from each other. */

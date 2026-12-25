@@ -1,7 +1,8 @@
 ---------------------------- MODULE DisplayProtocol ----------------------------
 \* Abstract state machine for Dreadnought Phase 001 OutputRegistry hotplug topology,
 \* Phase 002 client isolation, exclusive focus, and brokered global shortcuts,
-\* and Phase 003 single batched IPC frame commit per surface per frame.
+\* Phase 003 single batched IPC frame commit per surface per frame, and
+\* Phase 004 colour spaces, post-compositing calibration, and live table overrides.
 
 EXTENDS FiniteSets, Naturals, Sequences
 
@@ -13,20 +14,26 @@ VARIABLES
     events,             \* Bounded FIFO sequence of [output, kind, gen] topology events
     surfOwner,          \* Active owner client per surface, or "none"
     creatorHistory,     \* First-ever creator client per surface, or "none"
+    surfColour,         \* Single assigned colour space per surface, or "none"
     focused,            \* Single focused surface, or "none"
     shortcutOwner,      \* Active winning registrant per chord, or "none"
     shortcutIsSystem,   \* True when winning chord belongs to the window manager
     lastRawTarget,      \* Last surface receiving a raw input event, or "none"
     lastShortcutTarget, \* Last client receiving a shortcut activation, or "none"
-    frameStage,         \* Per-surface frame batching stage in {"idle", "recording", "committed"}
-    frameIpcMsgs        \* IPC commit messages emitted for active frame (0 or 1)
+    frameStage,         \* Per-surface stage in {"idle","recording","committed","calibrated","scanned"}
+    frameIpcMsgs,       \* IPC commit messages emitted for active frame (0 or 1)
+    calDone,            \* True after calibration runs on the active committed frame
+    calTableGen,        \* Per-output calibration table generation (starts at 1 = boot identity)
+    calLastLoader       \* Source of latest table load ("boot" or "displaycal")
 
-vars == <<connected, generation, events, surfOwner, creatorHistory,
+vars == <<connected, generation, events, surfOwner, creatorHistory, surfColour,
           focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
-          frameStage, frameIpcMsgs>>
+          frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 EventKinds == {"connected", "removed"}
-FrameStages == {"idle", "recording", "committed"}
+ColourSpaces == {"srgb", "p3"}
+CalibratorService == "displaycal"
+FrameStages == {"idle", "recording", "committed", "calibrated", "scanned"}
 
 TypeOK ==
     /\ connected \subseteq Outputs
@@ -38,6 +45,7 @@ TypeOK ==
         /\ events[i].gen \in Nat
     /\ surfOwner \in [Surfaces -> Clients \cup {"none"}]
     /\ creatorHistory \in [Surfaces -> Clients \cup {"none"}]
+    /\ surfColour \in [Surfaces -> ColourSpaces \cup {"none"}]
     /\ focused \in Surfaces \cup {"none"}
     /\ shortcutOwner \in [Chords -> Clients \cup {"none"}]
     /\ shortcutIsSystem \in [Chords -> BOOLEAN]
@@ -45,6 +53,9 @@ TypeOK ==
     /\ lastShortcutTarget \in Clients \cup {"none"}
     /\ frameStage \in [Surfaces -> FrameStages]
     /\ frameIpcMsgs \in [Surfaces -> {0, 1}]
+    /\ calDone \in [Surfaces -> BOOLEAN]
+    /\ calTableGen \in [Outputs -> Nat]
+    /\ calLastLoader \in [Outputs -> {"boot", CalibratorService}]
 
 Init ==
     /\ connected = {}
@@ -52,6 +63,7 @@ Init ==
     /\ events = <<>>
     /\ surfOwner = [s \in Surfaces |-> "none"]
     /\ creatorHistory = [s \in Surfaces |-> "none"]
+    /\ surfColour = [s \in Surfaces |-> "none"]
     /\ focused = "none"
     /\ shortcutOwner = [k \in Chords |-> "none"]
     /\ shortcutIsSystem = [k \in Chords |-> FALSE]
@@ -59,6 +71,9 @@ Init ==
     /\ lastShortcutTarget = "none"
     /\ frameStage = [s \in Surfaces |-> "idle"]
     /\ frameIpcMsgs = [s \in Surfaces |-> 0]
+    /\ calDone = [s \in Surfaces |-> FALSE]
+    /\ calTableGen = [o \in Outputs |-> 1]
+    /\ calLastLoader = [o \in Outputs |-> "boot"]
 
 ConnectOutput(o) ==
     /\ o \in Outputs
@@ -68,8 +83,9 @@ ConnectOutput(o) ==
        IN /\ connected' = connected \cup {o}
           /\ generation' = [generation EXCEPT ![o] = nextGen]
           /\ events' = Append(events, [output |-> o, kind |-> "connected", gen |-> nextGen])
-    /\ UNCHANGED <<surfOwner, creatorHistory, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<surfOwner, creatorHistory, surfColour, focused, shortcutOwner,
+                   shortcutIsSystem, lastRawTarget, lastShortcutTarget, frameStage,
+                   frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 RemoveOutput(o) ==
     /\ o \in connected
@@ -77,89 +93,140 @@ RemoveOutput(o) ==
     /\ connected' = connected \ {o}
     /\ generation' = generation
     /\ events' = Append(events, [output |-> o, kind |-> "removed", gen |-> generation[o]])
-    /\ UNCHANGED <<surfOwner, creatorHistory, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<surfOwner, creatorHistory, surfColour, focused, shortcutOwner,
+                   shortcutIsSystem, lastRawTarget, lastShortcutTarget, frameStage,
+                   frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 ConsumeEvent ==
     /\ Len(events) > 0
     /\ events' = Tail(events)
-    /\ UNCHANGED <<connected, generation, surfOwner, creatorHistory, focused,
+    /\ UNCHANGED <<connected, generation, surfOwner, creatorHistory, surfColour, focused,
                    shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
-                   frameStage, frameIpcMsgs>>
+                   frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 CreateSurface(c, s) ==
     /\ surfOwner[s] = "none"
     /\ creatorHistory[s] = "none"
     /\ surfOwner' = [surfOwner EXCEPT ![s] = c]
     /\ creatorHistory' = [creatorHistory EXCEPT ![s] = c]
+    /\ surfColour' = [surfColour EXCEPT ![s] = "srgb"]
     /\ UNCHANGED <<connected, generation, events, focused, shortcutOwner, shortcutIsSystem,
-                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
+                   lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
+
+AssignSurfaceColour(c, s, cs) ==
+    /\ surfOwner[s] = c
+    /\ frameStage[s] = "idle"
+    /\ cs \in ColourSpaces
+    /\ surfColour' = [surfColour EXCEPT ![s] = cs]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, focused,
+                   shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
+                   frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 FocusSurface(s) ==
     /\ surfOwner[s] # "none"
     /\ focused' = s
     /\ lastRawTarget' = "none"
     /\ lastShortcutTarget' = "none"
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
 
 DeliverRawInput ==
     /\ focused # "none"
     /\ lastRawTarget' = focused
     /\ lastShortcutTarget' = "none"
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
 
 RegisterClientShortcut(c, k) ==
     /\ shortcutOwner[k] = "none"
     /\ shortcutOwner' = [shortcutOwner EXCEPT ![k] = c]
     /\ shortcutIsSystem' = [shortcutIsSystem EXCEPT ![k] = FALSE]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
 
 RegisterSystemShortcut(c, k) ==
     /\ (shortcutOwner[k] = "none") \/ (~shortcutIsSystem[k])
     /\ shortcutOwner' = [shortcutOwner EXCEPT ![k] = c]
     /\ shortcutIsSystem' = [shortcutIsSystem EXCEPT ![k] = TRUE]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
 
 TriggerShortcut(k) ==
     /\ shortcutOwner[k] # "none"
     /\ lastRawTarget' = "none"
     /\ lastShortcutTarget' = shortcutOwner[k]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs>>
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
+                   calDone, calTableGen, calLastLoader>>
 
 RecordDrawCommand(s) ==
     /\ surfOwner[s] # "none"
     /\ frameStage[s] = "idle"
     /\ frameStage' = [frameStage EXCEPT ![s] = "recording"]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
-                   lastShortcutTarget, frameIpcMsgs>>
+                   lastShortcutTarget, frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 CommitFrameBatch(s) ==
     /\ surfOwner[s] # "none"
+    /\ surfColour[s] \in ColourSpaces
     /\ frameStage[s] = "recording"
     /\ frameIpcMsgs[s] = 0
     /\ frameStage' = [frameStage EXCEPT ![s] = "committed"]
     /\ frameIpcMsgs' = [frameIpcMsgs EXCEPT ![s] = 1]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
+    /\ calDone' = [calDone EXCEPT ![s] = FALSE]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, calTableGen, calLastLoader>>
+
+CalibrateCommittedFrame(s) ==
+    /\ surfOwner[s] # "none"
+    /\ frameStage[s] = "committed"
+    /\ \E o \in Outputs : calTableGen[o] >= 1
+    /\ frameStage' = [frameStage EXCEPT ![s] = "calibrated"]
+    /\ calDone' = [calDone EXCEPT ![s] = TRUE]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameIpcMsgs, calTableGen, calLastLoader>>
+
+ScanoutCalibratedFrame(s) ==
+    /\ frameStage[s] = "calibrated"
+    /\ calDone[s] = TRUE
+    /\ frameStage' = [frameStage EXCEPT ![s] = "scanned"]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameIpcMsgs, calDone, calTableGen, calLastLoader>>
 
 RetireCommittedFrame(s) ==
-    /\ frameStage[s] = "committed"
+    /\ frameStage[s] = "scanned"
     /\ frameStage' = [frameStage EXCEPT ![s] = "idle"]
     /\ frameIpcMsgs' = [frameIpcMsgs EXCEPT ![s] = 0]
-    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory,
-                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget>>
+    /\ calDone' = [calDone EXCEPT ![s] = FALSE]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, calTableGen, calLastLoader>>
+
+LoadCalibrationLive(actor, o) ==
+    /\ actor = CalibratorService
+    /\ o \in Outputs
+    /\ calTableGen[o] < 3
+    /\ calTableGen' = [calTableGen EXCEPT ![o] = calTableGen[o] + 1]
+    /\ calLastLoader' = [calLastLoader EXCEPT ![o] = actor]
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameStage, frameIpcMsgs, calDone>>
 
 Next ==
     \/ \E o \in Outputs : ConnectOutput(o)
     \/ \E o \in Outputs : RemoveOutput(o)
     \/ ConsumeEvent
     \/ \E c \in Clients, s \in Surfaces : CreateSurface(c, s)
+    \/ \E c \in Clients, s \in Surfaces, cs \in ColourSpaces : AssignSurfaceColour(c, s, cs)
     \/ \E s \in Surfaces : FocusSurface(s)
     \/ DeliverRawInput
     \/ \E c \in Clients, k \in Chords : RegisterClientShortcut(c, k)
@@ -167,7 +234,10 @@ Next ==
     \/ \E k \in Chords : TriggerShortcut(k)
     \/ \E s \in Surfaces : RecordDrawCommand(s)
     \/ \E s \in Surfaces : CommitFrameBatch(s)
+    \/ \E s \in Surfaces : CalibrateCommittedFrame(s)
+    \/ \E s \in Surfaces : ScanoutCalibratedFrame(s)
     \/ \E s \in Surfaces : RetireCommittedFrame(s)
+    \/ \E o \in Outputs : LoadCalibrationLive(CalibratorService, o)
 
 Spec == Init /\ [][Next]_vars
 
@@ -199,12 +269,28 @@ AtMostOneIpcCommitPerFrame ==
     \A s \in Surfaces : frameIpcMsgs[s] <= 1
 
 CommittedImpliesSingleBatchMsg ==
-    \A s \in Surfaces : (frameStage[s] = "committed") <=> (frameIpcMsgs[s] = 1)
+    \A s \in Surfaces :
+        (frameStage[s] \in {"committed", "calibrated", "scanned"}) <=> (frameIpcMsgs[s] = 1)
 
 UnownedSurfaceNeverCommits ==
     \A s \in Surfaces : (surfOwner[s] = "none") => (frameStage[s] = "idle" /\ frameIpcMsgs[s] = 0)
 
+OwnedSurfaceHasSingleColourSpace ==
+    \A s \in Surfaces : (surfOwner[s] # "none") <=> (surfColour[s] \in ColourSpaces)
+
+InFlightFrameHasColourSpace ==
+    \A s \in Surfaces : (frameStage[s] # "idle") => (surfColour[s] \in ColourSpaces)
+
+ScanoutRequiresPostCompositeCalibration ==
+    \A s \in Surfaces : (frameStage[s] = "scanned") => calDone[s]
+
+BootAndLiveCalibrationAuthorised ==
+    \A o \in Outputs :
+        /\ calTableGen[o] >= 1
+        /\ (calTableGen[o] = 1) => (calLastLoader[o] = "boot")
+        /\ (calTableGen[o] > 1) => (calLastLoader[o] = CalibratorService)
+
 StateBound ==
-    \A o \in Outputs : generation[o] <= 1
+    \A o \in Outputs : (generation[o] <= 1) /\ (calTableGen[o] <= 3)
 
 =============================================================================
