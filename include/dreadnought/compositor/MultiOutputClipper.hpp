@@ -180,8 +180,8 @@ private:
         const uint64_t tileSz      = static_cast<uint64_t>(colour::kCalibrationTilePx);
         const uint64_t snapL       = (physL / tileSz) * tileSz;
         const uint64_t snapT       = (physT / tileSz) * tileSz;
-        const uint64_t snapEnd     = ((clampR + tileSz - 1ULL) / tileSz) * tileSz;
-        const uint64_t snapBot     = ((clampB + tileSz - 1ULL) / tileSz) * tileSz;
+        const uint64_t snapEnd     = ceilDiv(clampR, tileSz) * tileSz;
+        const uint64_t snapBot     = ceilDiv(clampB, tileSz) * tileSz;
         const uint64_t endX        = (snapEnd < maxW) ? snapEnd : maxW;
         const uint64_t endY        = (snapBot < maxH) ? snapBot : maxH;
         if ((snapL >= endX) || (snapT >= endY)) {
@@ -196,9 +196,18 @@ private:
             width,
             height,
         };
-        outBatch.tileCols  = (width + colour::kCalibrationTilePx - 1U) / colour::kCalibrationTilePx;
-        outBatch.tileRows  = (height + colour::kCalibrationTilePx - 1U) / colour::kCalibrationTilePx;
+        outBatch.tileCols  = static_cast<uint32_t>(ceilDiv(width, tileSz));
+        outBatch.tileRows  = static_cast<uint32_t>(ceilDiv(height, tileSz));
         outBatch.tileCount = outBatch.tileCols * outBatch.tileRows;
+    }
+
+    /// @brief Compute overflow-safe ceiling division for positive divisors.
+    /// @param numerator Non-negative dividend.
+    /// @param divisor Positive divisor.
+    /// @return Ceiling quotient without intermediate addition overflow.
+    [[nodiscard]] static constexpr uint64_t ceilDiv(uint64_t numerator, uint64_t divisor) noexcept
+    {
+        return (numerator / divisor) + (((numerator % divisor) != 0ULL) ? 1ULL : 0ULL);
     }
 
     /// @brief Cumulative count of intersecting clipped batches produced.

@@ -218,8 +218,7 @@ private:
     /// @param targetIdx Index of the recently expanded rectangle slot.
     constexpr void coalesceMergedSlot(size_t targetIdx) noexcept
     {
-        if (m_count <= 2U) {
-            static_cast<void>(coalesceOnePass(targetIdx));
+        if (m_count <= 1U) {
             return;
         }
         for (size_t pass = 0U; pass < kMaxDamageRects; ++pass) {

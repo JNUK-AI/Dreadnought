@@ -27,7 +27,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 
     dreadnought::transport::DamageAccumulator acc { };
     (void)acc.recordRect(x % 1024U, y % 1024U, (w % 128U) + 1U, (h % 128U) + 1U);
-    (void)acc.recordRect((x + 32U) % 1024U, (y + 32U) % 1024U, (w % 128U) + 1U, (h % 128U) + 1U);
+    (void)acc.recordRect(((x % 1024U) + 32U) % 1024U, ((y % 1024U) + 32U) % 1024U, (w % 128U) + 1U, (h % 128U) + 1U);
     for (size_t i = 0U; i < acc.rectCount(); ++i) {
         dreadnought::transport::DamageRect a { };
         assert(acc.rectAt(i, a));

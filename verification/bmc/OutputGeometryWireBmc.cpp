@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 10
+// @esbmc-extra-flags: --unwind 10 --overflow-check --unsigned-overflow-check
 #include "dreadnought/proto/OutputGeometryWire.hpp"
 
 #include <assert.h>

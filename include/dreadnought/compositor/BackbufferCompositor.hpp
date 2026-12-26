@@ -298,15 +298,18 @@ private:
         for (uint32_t c = 0U; c < width; ++c) {
             colour::LinearRgba fg { };
             colour::LinearRgba bg { };
-            static_cast<void>(colour::decodeToLinear(srcRow[c], colour::PixelEncodingKind::A2R10G10B10, fg));
-            if (opaque) {
-                fg.a = colour::kLinearChannelMax;
+            const bool fgOk = colour::decodeToLinear(srcRow[c], colour::PixelEncodingKind::A2R10G10B10, fg);
+            const bool bgOk = colour::decodeToLinear(dstRow[c], colour::PixelEncodingKind::A8R8G8B8, bg);
+            if (fgOk && bgOk) {
+                if (opaque) {
+                    fg.a = colour::kLinearChannelMax;
+                }
+                const colour::LinearRgba mixed = colour::blendLinearOver(fg, bg);
+                uint32_t packed                = 0U;
+                if (colour::encodeFromLinear(mixed, colour::PixelEncodingKind::A8R8G8B8, packed)) {
+                    dstRow[c] = packed;
+                }
             }
-            static_cast<void>(colour::decodeToLinear(dstRow[c], colour::PixelEncodingKind::A8R8G8B8, bg));
-            const colour::LinearRgba mixed = colour::blendLinearOver(fg, bg);
-            uint32_t packed                = 0U;
-            static_cast<void>(colour::encodeFromLinear(mixed, colour::PixelEncodingKind::A8R8G8B8, packed));
-            dstRow[c] = packed;
         }
     }
 

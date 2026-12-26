@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 40
+// @esbmc-extra-flags: --unwind 40 --overflow-check --unsigned-overflow-check
 #include "dreadnought/proto/Bindings.hpp"
 
 #include <assert.h>

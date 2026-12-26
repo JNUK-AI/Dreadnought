@@ -83,6 +83,9 @@ bmc_timeout_s = 180
 forbid_no_unwinding_assertions = true
 require_bmc_mutator_coverage = true
 bmc_mutator_waivers = []
+max_bmc_mutator_waivers = 0
+bmc_overflow_check = false
+bmc_unsigned_overflow_check = false
 unwinding_waivers = []
 
 [dag]
@@ -143,6 +146,10 @@ cpp_standard = "c++23"
 clang_bin = "/usr/bin/clang++"
 clang_ast_backend = "libclang"
 require_clang_ast = true
+forbid_void_cast_calls = true
+forbid_overflow_prone_ceil_div = true
+forbid_lossy_status_collapse = true
+forbid_inclusive_span_overflow = true
 use_clang_ast = true
 enforce_namespace_matches_directory = true
 namespace_strip_prefix = "dreadnought"
@@ -187,6 +194,9 @@ timeout_s = 120.0
 require_all_glob = "tests/host/*.cpp"
 require_all_fuzz_glob = "tests/fuzz/*.cpp"
 require_fuzz_assertions = true
+forbid_ndebug_in_sanitisers = true
+require_unsigned_overflow_sanitiser = true
+forbid_unconditional_fuzz_error_accept = true
 require_stateful_differential_fuzz = true
 min_stateful_fuzz_runs = 5000
 include_dirs = ["include"]
@@ -195,97 +205,97 @@ include_dirs = ["include"]
 name = "dreadnought_phase001_asan"
 sources = ["tests/host/TestPhase001Foundation.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase002_asan"
 sources = ["tests/host/TestPhase002Isolation.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase003_asan"
 sources = ["tests/host/TestPhase003Transport.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase004_asan"
 sources = ["tests/host/TestPhase004Colour.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase005_asan"
 sources = ["tests/host/TestPhase005Compositor.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase006_asan"
 sources = ["tests/host/TestPhase006Wm.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase007_asan"
 sources = ["tests/host/TestPhase007Supervision.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.test_suites]]
 name = "dreadnought_phase008_asan"
 sources = ["tests/host/TestPhase008Release.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
-flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined,unsigned-integer-overflow", "-fsanitize-ignorelist=verification/ubsan_unsigned_ignorelist.txt", "-fno-sanitize-recover=all"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_idl_wire"
 source = "tests/fuzz/FuzzIdlWire.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=256", "-seed=9", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_isolation"
 source = "tests/fuzz/FuzzIsolation.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=11", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_transport"
 source = "tests/fuzz/FuzzTransport.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=256", "-seed=13", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_pixel_encoding"
 source = "tests/fuzz/FuzzPixelEncoding.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=17", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_compositor"
 source = "tests/fuzz/FuzzCompositor.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=19", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_wm"
 kind = "stateful_differential"
 source = "tests/fuzz/FuzzWm.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=23", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_supervision"
 source = "tests/fuzz/FuzzSupervision.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=29", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_a11y_conformance"
 source = "tests/fuzz/FuzzA11yConformance.cpp"
-flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined,unsigned-integer-overflow", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=31", "-timeout=5"]
 
 [testing]
@@ -336,6 +346,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase001_tests", "--gtest_filter=*Reject*:*Security*:*Fault*"]
 stdout_regex = "\\[  PASSED  \\] 4 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 4
 
 [[testing.gates]]
@@ -369,6 +380,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase002_tests", "--gtest_filter=*Phase002Fault*"]
 stdout_regex = "\\[  PASSED  \\] 1 test\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 1
 
 [[testing.gates]]
@@ -412,6 +424,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase003_tests", "--gtest_filter=*Phase003Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -463,6 +476,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -514,6 +528,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase005_tests", "--gtest_filter=*Phase005Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -565,6 +580,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -606,6 +622,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase007_tests", "--gtest_filter=*Phase007Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -671,6 +688,7 @@ fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase008_tests", "--gtest_filter=*Phase008Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run_regex = "\\[  PASSED  \\] ([1-9][0-9]*) tests?\\."
 tests_run = 2
 
 [[testing.gates]]
@@ -704,6 +722,19 @@ driver = "command"
 cmd = ["{build_dir}/dreadnought_phase008_tests", "--gtest_filter=*Phase008Accessibility*"]
 stdout_regex = "\\[  PASSED  \\] 3 tests\\."
 tests_run = 3
+
+[[testing.gates]]
+id = "accessibility_svgs"
+category = "accessibility"
+driver = "svg_accessibility"
+svg_roots = ["docs"]
+require_aria = true
+min_font_px = 10.5
+min_text_contrast = 4.5
+min_large_text_contrast = 3.0
+min_ui_contrast = 3.0
+check_cvd = true
+min_cvd_delta = 30.0
 
 [hooks]
 build_dir = "build"

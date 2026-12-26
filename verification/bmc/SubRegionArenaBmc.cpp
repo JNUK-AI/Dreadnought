@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 18
+// @esbmc-extra-flags: --unwind 18 --overflow-check --unsigned-overflow-check
 #include "dreadnought/transport/SubRegionArena.hpp"
 
 #include <assert.h>

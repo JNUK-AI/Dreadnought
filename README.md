@@ -73,7 +73,7 @@ See [PLAN.md](PLAN.md) for the complete `8`-region, `9`-parent, `53`-leaf requir
 
 ## Naming
 
-**Dreadnought** takes its name from **`HMS` *Dreadnought* (`1906`)** (motto *Time Deum Et Ne Timeas* — *"Fear God and dread naught"*). The name continues the [JNUK-AI](https://github.com/JNUK-AI) Royal Navy battleship tradition alongside `VictoriOS`, `Vanguard`, `Warspite`, `Valiant`, `Orion`, `Centurion`, and `Resolution`.
+**Dreadnought** takes its name from **`HMS` *Dreadnought* (`1906`)** (motto *Time Deum Et Ne Timeas* — *"Fear God and dread naught"*).
 
 Launched at Portsmouth Dockyard in `1906`, `HMS` *Dreadnought* made mixed-calibre pre-dreadnought fleets obsolete overnight. Its clean-slate design combined uniform all-big-gun armament, elevated central director fire control, and compartmentalised watertight bulkheads.
 

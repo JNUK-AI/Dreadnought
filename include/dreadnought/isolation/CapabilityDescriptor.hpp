@@ -44,6 +44,12 @@ inline constexpr uint32_t kAllRightsMask = kRightRead | kRightWrite | kRightSubm
 /// @brief Default domain-separated secret used for in-process capability tags.
 inline constexpr uint64_t kDefaultCapabilitySecret = 0xD8EA941F7B23C651ULL;
 
+#if defined(__clang__)
+#define DREADNOUGHT_ALLOW_UNSIGNED_WRAP [[clang::no_sanitize("unsigned-integer-overflow")]]
+#else
+#define DREADNOUGHT_ALLOW_UNSIGNED_WRAP
+#endif
+
 /// @brief Compute a `64`-bit authentication tag binding all descriptor fields.
 /// @param slotIndex Table slot index inside the owning registry.
 /// @param generation Non-zero monotonic generation tag.
@@ -52,7 +58,7 @@ inline constexpr uint64_t kDefaultCapabilitySecret = 0xD8EA941F7B23C651ULL;
 /// @param kind Protocol object category.
 /// @return Deterministic `64`-bit `SplitMix64` integrity tag.
 /// @satisfies REQ-DS-002-01
-[[nodiscard]] constexpr uint64_t computeCapabilityTag(
+[[nodiscard]] DREADNOUGHT_ALLOW_UNSIGNED_WRAP constexpr uint64_t computeCapabilityTag(
     uint32_t slotIndex, uint64_t generation, uint64_t ownerBadge, uint32_t rights, ObjectKind kind) noexcept
 {
     uint64_t state = kDefaultCapabilitySecret ^ (static_cast<uint64_t>(slotIndex) * 0x9E3779B97F4A7C15ULL);

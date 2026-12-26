@@ -53,8 +53,10 @@ struct PixelSpanLocation {
     if (totalFrameBytes == 0ULL) {
         return 0U;
     }
-    const uint64_t segCap = static_cast<uint64_t>(kMaxSharedRegionBytes);
-    return static_cast<size_t>((totalFrameBytes + segCap - 1ULL) / segCap);
+    const uint64_t segCap       = static_cast<uint64_t>(kMaxSharedRegionBytes);
+    const uint64_t fullSegments = totalFrameBytes / segCap;
+    const uint64_t rem          = totalFrameBytes % segCap;
+    return static_cast<size_t>(fullSegments + ((rem != 0ULL) ? 1ULL : 0ULL));
 }
 
 /// @brief Multi-region pixel buffer joining up to `16` bounded shared-memory segments.

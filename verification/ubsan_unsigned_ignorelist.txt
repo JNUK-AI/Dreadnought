@@ -1,0 +1,2 @@
+[unsigned-integer-overflow]
+src:*/bits/stl_uninitialized.h

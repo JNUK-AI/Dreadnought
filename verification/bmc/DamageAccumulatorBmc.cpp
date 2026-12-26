@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 2
+// @esbmc-extra-flags: --unwind 2 --overflow-check --unsigned-overflow-check
 #include "dreadnought/transport/DamageAccumulator.hpp"
 
 #include <assert.h>
