@@ -6,6 +6,7 @@
 #include "dreadnought/proto/OutputGeometryWire.hpp"
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -170,6 +171,26 @@ private:
             >> 16U)... };
     }
 
+    /// @brief Return true when active scanout does not alias any pixel in `target`.
+    /// @param target Off-screen backbuffer descriptor.
+    /// @return True when `activeScanoutPtr` lies outside `[data, data + size)`.
+    [[nodiscard]] static constexpr bool isAliasFree(const BackbufferTarget& target) noexcept
+    {
+        if ((target.activeScanoutPtr == nullptr) || target.pixels.empty()) {
+            return true;
+        }
+        if consteval {
+            return target.activeScanoutPtr != target.pixels.data();
+        } else {
+            const std::uintptr_t dstStart = std::bit_cast<std::uintptr_t>(target.pixels.data());
+            const std::uintptr_t dstEnd   = dstStart + target.pixels.size_bytes();
+            const std::uintptr_t scanPtr  = std::bit_cast<std::uintptr_t>(target.activeScanoutPtr);
+            const bool afterStart         = scanPtr >= dstStart;
+            const bool beforeEnd          = scanPtr < dstEnd;
+            return !(afterStart && beforeEnd);
+        }
+    }
+
     /// @brief Validate target buffers, scanout non-aliasing, layer count, and snapshot.
     /// @param target Off-screen backbuffer descriptor.
     /// @param input Batch layers, dirty tiles, and calibration snapshot.
@@ -180,17 +201,12 @@ private:
         if ((target.bufferId == 0U) || (target.widthPx == 0U) || (target.heightPx == 0U)) {
             return false;
         }
-        if ((target.stridePixels < target.widthPx) || (input.frameSequence == 0ULL)) {
-            return false;
-        }
-        if ((target.activeScanoutPtr != nullptr) && (target.pixels.data() == target.activeScanoutPtr)) {
+        if ((target.stridePixels < target.widthPx) || (input.frameSequence == 0ULL) || (!isAliasFree(target))) {
             return false;
         }
         const uint64_t required = static_cast<uint64_t>(target.stridePixels) * static_cast<uint64_t>(target.heightPx);
-        if (static_cast<uint64_t>(target.pixels.size()) < required) {
-            return false;
-        }
-        if ((input.layers.size() > kMaxCompositeLayers) || (input.dirtyTiles.empty())) {
+        if ((static_cast<uint64_t>(target.pixels.size()) < required) || (input.layers.size() > kMaxCompositeLayers)
+            || input.dirtyTiles.empty()) {
             return false;
         }
         return (input.calibration != nullptr) && (input.calibration->generation != 0ULL);
@@ -250,7 +266,7 @@ private:
         uint32_t* dstRow, const uint32_t* srcRow, uint32_t width, const SurfaceLayerView& layer) noexcept
     {
         if (layer.encoding == colour::PixelEncodingKind::A2R10G10B10) {
-            blendRow10Bit(dstRow, srcRow, width);
+            blendRow10Bit(dstRow, srcRow, width, layer.opaque);
             return;
         }
         if (layer.opaque) {
@@ -276,18 +292,45 @@ private:
     /// @param dstRow Mutable backbuffer row starting at the overlap origin.
     /// @param srcRow Read-only `10`-bit source row starting at the overlap origin.
     /// @param width Number of pixels inside the horizontal overlap.
-    static constexpr void blendRow10Bit(uint32_t* dstRow, const uint32_t* srcRow, uint32_t width) noexcept
+    /// @param opaque When true, force source alpha to full coverage.
+    static constexpr void blendRow10Bit(uint32_t* dstRow, const uint32_t* srcRow, uint32_t width, bool opaque) noexcept
     {
         for (uint32_t c = 0U; c < width; ++c) {
             colour::LinearRgba fg { };
             colour::LinearRgba bg { };
             static_cast<void>(colour::decodeToLinear(srcRow[c], colour::PixelEncodingKind::A2R10G10B10, fg));
+            if (opaque) {
+                fg.a = colour::kLinearChannelMax;
+            }
             static_cast<void>(colour::decodeToLinear(dstRow[c], colour::PixelEncodingKind::A8R8G8B8, bg));
             const colour::LinearRgba mixed = colour::blendLinearOver(fg, bg);
             uint32_t packed                = 0U;
             static_cast<void>(colour::encodeFromLinear(mixed, colour::PixelEncodingKind::A8R8G8B8, packed));
             dstRow[c] = packed;
         }
+    }
+
+    /// @brief Validate that a dirty tile lies strictly within target backbuffer bounds.
+    /// @param target Off-screen backbuffer descriptor.
+    /// @param tile Candidate dirty tile rectangle.
+    /// @return True when tile origin, alignment, extent, and end edges lie in bounds.
+    [[nodiscard]] static constexpr bool isTileInTarget(
+        const BackbufferTarget& target, const proto::PixelRect32& tile) noexcept
+    {
+        if ((tile.x < 0) || (tile.y < 0) || (tile.width == 0U) || (tile.height == 0U)) {
+            return false;
+        }
+        const uint32_t ux = static_cast<uint32_t>(tile.x);
+        const uint32_t uy = static_cast<uint32_t>(tile.y);
+        if (((ux % colour::kCalibrationTilePx) != 0U) || ((uy % colour::kCalibrationTilePx) != 0U)) {
+            return false;
+        }
+        if ((tile.width > colour::kCalibrationTilePx) || (tile.height > colour::kCalibrationTilePx)) {
+            return false;
+        }
+        const uint64_t endX = static_cast<uint64_t>(ux) + static_cast<uint64_t>(tile.width);
+        const uint64_t endY = static_cast<uint64_t>(uy) + static_cast<uint64_t>(tile.height);
+        return (endX <= static_cast<uint64_t>(target.widthPx)) && (endY <= static_cast<uint64_t>(target.heightPx));
     }
 
     /// @brief Composite one layer clipped against one dirty tile rectangle.
@@ -297,18 +340,24 @@ private:
     static constexpr void blendLayerOntoTile(
         BackbufferTarget& target, const proto::PixelRect32& tile, const SurfaceLayerView& layer) noexcept
     {
-        const int64_t lRight   = static_cast<int64_t>(layer.dstX) + static_cast<int64_t>(layer.widthPx);
-        const int64_t lBottom  = static_cast<int64_t>(layer.dstY) + static_cast<int64_t>(layer.heightPx);
-        const int64_t tRight   = static_cast<int64_t>(tile.x) + static_cast<int64_t>(tile.width);
-        const int64_t tBottom  = static_cast<int64_t>(tile.y) + static_cast<int64_t>(tile.height);
-        const int64_t ovLeft   = (static_cast<int64_t>(tile.x) > static_cast<int64_t>(layer.dstX))
+        const int64_t lRight  = static_cast<int64_t>(layer.dstX) + static_cast<int64_t>(layer.widthPx);
+        const int64_t lBottom = static_cast<int64_t>(layer.dstY) + static_cast<int64_t>(layer.heightPx);
+        const int64_t tRight  = static_cast<int64_t>(tile.x) + static_cast<int64_t>(tile.width);
+        const int64_t tBottom = static_cast<int64_t>(tile.y) + static_cast<int64_t>(tile.height);
+        int64_t ovLeft        = (static_cast<int64_t>(tile.x) > static_cast<int64_t>(layer.dstX))
             ? static_cast<int64_t>(tile.x)
             : static_cast<int64_t>(layer.dstX);
-        const int64_t ovTop    = (static_cast<int64_t>(tile.y) > static_cast<int64_t>(layer.dstY))
+        int64_t ovTop         = (static_cast<int64_t>(tile.y) > static_cast<int64_t>(layer.dstY))
             ? static_cast<int64_t>(tile.y)
             : static_cast<int64_t>(layer.dstY);
-        const int64_t ovRight  = (tRight < lRight) ? tRight : lRight;
-        const int64_t ovBottom = (tBottom < lBottom) ? tBottom : lBottom;
+        int64_t ovRight       = (tRight < lRight) ? tRight : lRight;
+        int64_t ovBottom      = (tBottom < lBottom) ? tBottom : lBottom;
+        const int64_t maxW    = static_cast<int64_t>(target.widthPx);
+        const int64_t maxH    = static_cast<int64_t>(target.heightPx);
+        ovLeft                = (ovLeft < 0) ? 0 : ovLeft;
+        ovTop                 = (ovTop < 0) ? 0 : ovTop;
+        ovRight               = (ovRight > maxW) ? maxW : ovRight;
+        ovBottom              = (ovBottom > maxH) ? maxH : ovBottom;
         if ((ovLeft >= ovRight) || (ovTop >= ovBottom)) {
             return;
         }
@@ -325,7 +374,7 @@ private:
         }
     }
 
-    /// @brief Blend all layers and apply calibration sequentially across every dirty tile.
+    /// @brief Validate all layers and tiles before blending and calibrating sequentially.
     /// @param target Off-screen backbuffer descriptor.
     /// @param input Layer stack, dirty tiles, and calibration snapshot.
     /// @param view Non-owning calibration view wrapping `target`.
@@ -335,6 +384,11 @@ private:
     {
         for (size_t i = 0U; i < input.layers.size(); ++i) {
             if (!isLayerValid(input.layers[i])) {
+                return false;
+            }
+        }
+        for (size_t t = 0U; t < input.dirtyTiles.size(); ++t) {
+            if (!isTileInTarget(target, input.dirtyTiles[t])) {
                 return false;
             }
         }

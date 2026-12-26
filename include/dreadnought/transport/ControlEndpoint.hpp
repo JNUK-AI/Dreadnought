@@ -69,10 +69,11 @@ struct DecodedControlRequest {
         proto::DisplayOp op;
         uint32_t rights;
     };
-    constexpr std::array<OpRightEntry, 11U> kTable = { {
+    constexpr std::array<OpRightEntry, 13U> kTable = { {
         { proto::DisplayOp::DestroySurface, isolation::kRightManage },
         { proto::DisplayOp::LoadCalibrationTable, isolation::kRightManage },
         { proto::DisplayOp::AttachWindowManager, isolation::kRightManage },
+        { proto::DisplayOp::AdoptWmSnapshot, isolation::kRightManage },
         { proto::DisplayOp::Shutdown, isolation::kRightManage },
         { proto::DisplayOp::AssignColourSpace, isolation::kRightSubmit },
         { proto::DisplayOp::SubmitFrameBatch, isolation::kRightSubmit },
@@ -81,6 +82,7 @@ struct DecodedControlRequest {
         { proto::DisplayOp::AckConfigure, isolation::kRightSubmit },
         { proto::DisplayOp::AcquireSwapchainBuffer, isolation::kRightWrite },
         { proto::DisplayOp::ReleaseSwapchainBuffer, isolation::kRightWrite },
+        { proto::DisplayOp::RegisterShortcut, isolation::kRightWrite },
     } };
     for (const OpRightEntry& entry : kTable) {
         if (entry.op == opcode) {
@@ -88,6 +90,34 @@ struct DecodedControlRequest {
         }
     }
     return isolation::kRightRead;
+}
+
+/// @brief Return required capability `ObjectKind` matching a `DisplayOp` control call.
+/// @param opcode Validated display control opcode.
+/// @return Expected object category required for authorisation.
+/// @satisfies REQ-DS-003-03
+[[nodiscard]] constexpr isolation::ObjectKind requiredKindForOp(proto::DisplayOp opcode) noexcept
+{
+    switch (opcode) {
+    case proto::DisplayOp::LoadCalibrationTable:
+        return isolation::ObjectKind::Calibrator;
+    case proto::DisplayOp::AttachWindowManager:
+    case proto::DisplayOp::CommitLayoutTransaction:
+    case proto::DisplayOp::AdoptWmSnapshot:
+        return isolation::ObjectKind::WindowManager;
+    case proto::DisplayOp::Shutdown:
+    case proto::DisplayOp::QuerySemanticTree:
+        return isolation::ObjectKind::Control;
+    case proto::DisplayOp::RegisterShortcut:
+        return isolation::ObjectKind::Shortcut;
+    case proto::DisplayOp::AcquireSwapchainBuffer:
+    case proto::DisplayOp::ReleaseSwapchainBuffer:
+        return isolation::ObjectKind::Buffer;
+    case proto::DisplayOp::QueryOutputs:
+        return isolation::ObjectKind::Output;
+    default:
+        return isolation::ObjectKind::Surface;
+    }
 }
 
 /// @brief Single capability-checked control endpoint validating incoming `DisplayOp` envelopes.
@@ -185,7 +215,7 @@ private:
             return false;
         }
         const uint64_t expectedId = static_cast<uint64_t>(targetCap.slotIndex) + 1ULL;
-        if (expectedId != objectId) {
+        if ((expectedId != objectId) || (targetCap.kind != requiredKindForOp(opcode))) {
             return false;
         }
         return isolation::validateDescriptor(targetCap, senderBadge, requiredRightsForOp(opcode));

@@ -22,7 +22,7 @@
 ### Target Users and Runtime Environment
 
 - **Users:** Desktop operators, application developers, and colour-critical workflows.
-- **Runtime:** `VictoriOS` (`x86_64` `SMP` `Ring-3` linear framebuffer) and Linux (`x86_64` `C++23` host simulator and conformance runner `displayconf`).
+- **Runtime:** `VictoriOS` (`x86_64` `SMP` `Ring-3`) and Linux host executables (`dreadnought-display`, `dreadnought-wm`, `dreadnought-displaycal`, `dreadnoughtctl`, `displayconf`).
 
 ### Constraints (`SI` Units)
 

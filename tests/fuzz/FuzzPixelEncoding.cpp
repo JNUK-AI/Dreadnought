@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <span>
 
+/// @brief Bounded libFuzzer entry point exercising colour encoding, fallback, and calibration.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     if (size < 9U) {
@@ -37,7 +38,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     dreadnought::colour::ResolvedSurfaceColour resolved { };
     const dreadnought::colour::ColourSpaceId requested
         = static_cast<dreadnought::colour::ColourSpaceId>(data[8] & 0x07U);
-    (void)dreadnought::colour::resolveSurfaceColourSpace(requested, (data[8] & 0x10U) != 0U, resolved);
+    const bool hasTag = (data[8] & 0x10U) != 0U;
+    if (dreadnought::colour::resolveSurfaceColourSpace(requested, hasTag, resolved)) {
+        if ((!hasTag) || (requested == dreadnought::colour::ColourSpaceId::Unspecified)) {
+            assert(resolved.space == dreadnought::colour::ColourSpaceId::Srgb);
+        }
+    }
 
     std::array<uint32_t, 64U * 64U> tilePixels { };
     tilePixels[0] = encoded;
@@ -52,8 +58,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     }
     dreadnought::colour::CalibrationPipeline pipeline { };
     if (pipeline.beginFrame(1ULL, 1U)) {
-        (void)dreadnought::colour::applyTileCalibration(
-            pipeline, view, dreadnought::proto::PixelRect32 { 0, 0, 64U, 64U }, lut);
+        assert(dreadnought::colour::applyTileCalibration(
+            pipeline, view, dreadnought::proto::PixelRect32 { 0, 0, 64U, 64U }, lut));
+        assert(pipeline.calibratedTiles() == 1U);
     }
     return 0;
 }

@@ -93,7 +93,9 @@ public:
             localH,
         };
         populatePhysicalBatch(localOverlap, viewport, outBatch);
-        ++m_clippedBatches;
+        if (outBatch.intersects) {
+            ++m_clippedBatches;
+        }
         return true;
     }
 
@@ -143,6 +145,10 @@ private:
             return false;
         }
         if ((viewport.logicalBounds.width == 0U) || (viewport.logicalBounds.height == 0U)) {
+            return false;
+        }
+        if ((viewport.logicalBounds.width > proto::kMaxDimensionPx)
+            || (viewport.logicalBounds.height > proto::kMaxDimensionPx)) {
             return false;
         }
         if ((viewport.physicalWidthPx == 0U) || (viewport.physicalHeightPx == 0U)) {

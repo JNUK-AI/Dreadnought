@@ -195,7 +195,7 @@ private:
             }
         }
     }
-    /// @brief Reuse an inactive slot whose aligned length matches `alignedLen`.
+    /// @brief Reuse an inactive slot large enough for `alignedLen` without wasting table slots.
     /// @param requestedBytes Original requested byte length.
     /// @param alignedLen Aligned reservation length in bytes.
     /// @param outSlice Destination descriptor written on reuse.
@@ -204,12 +204,12 @@ private:
         uint32_t requestedBytes, uint32_t alignedLen, ArenaSlice& outSlice) noexcept
     {
         for (size_t i = 0U; i < m_slotCount; ++i) {
-            if ((!m_slices[i].active) && (m_slices[i].alignedLength == alignedLen)) {
+            if ((!m_slices[i].active) && (m_slices[i].alignedLength >= alignedLen)) {
                 ++m_nextSliceId;
                 m_slices[i].sliceId    = m_nextSliceId;
                 m_slices[i].byteLength = requestedBytes;
                 m_slices[i].active     = true;
-                m_usedBytes += alignedLen;
+                m_usedBytes += m_slices[i].alignedLength;
                 ++m_activeCount;
                 outSlice = m_slices[i];
                 return true;

@@ -77,6 +77,9 @@ public:
     /// @return True when geometry, alignment, and byte bounds pass overflow-free checks.
     [[nodiscard]] constexpr bool bind(const SharedBufferDesc& desc, std::span<uint8_t> regionMemory) noexcept
     {
+        if (m_valid && (m_desc.accessMode == BufferAccessMode::SealedReadOnly)) {
+            return false;
+        }
         if (!validateDescriptorGeometry(desc)) {
             return false;
         }
@@ -102,6 +105,15 @@ public:
         }
         m_desc.accessMode = BufferAccessMode::SealedReadOnly;
         return true;
+    }
+
+    /// @brief Release a bound buffer view after scanout retirement.
+    constexpr void releaseAfterRetirement() noexcept
+    {
+        m_desc       = SharedBufferDesc { };
+        m_memory     = std::span<uint8_t> { };
+        m_byteLength = 0U;
+        m_valid      = false;
     }
 
     /// @brief Read one packed `32`-bit little-endian pixel inside validated bounds.

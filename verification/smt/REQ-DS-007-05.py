@@ -1,37 +1,31 @@
 """Surface role policy applies server-side decorations unless an exempt role is negotiated."""
 
-from z3 import And, Bool, Implies, Not, Solver, sat, unsat
+from z3 import And, Bool, Implies, Not, Or, Solver, sat, unsat
 
 valid_role = Bool("valid_role")
 exempt_role = Bool("exempt_role")
 wm_negotiated = Bool("wm_negotiated")
 ssd_applied = Bool("ssd_applied")
 
-domain = And(
-    Implies(valid_role, Implies(Not(And(exempt_role, wm_negotiated)), ssd_applied)),
-    Implies(And(valid_role, exempt_role, wm_negotiated), Not(ssd_applied)),
-)
+domain = ssd_applied == And(valid_role, Or(Not(exempt_role), Not(wm_negotiated)))
 
-claim = Implies(
-    And(valid_role, Not(And(exempt_role, wm_negotiated))),
-    ssd_applied,
-)
+claim = Implies(valid_role, ssd_applied == Not(And(exempt_role, wm_negotiated)))
 
 witness = And(valid_role, exempt_role, Not(wm_negotiated), ssd_applied)
 
-# Faulty rule: drop server-side decorations on an unnegotiated borderless request.
-mutant = And(valid_role, exempt_role, Not(wm_negotiated), Not(ssd_applied))
-
+# Faulty rule: skip SSD chrome whenever a client claims an exempt role without WM consent.
+mutant_domain = ssd_applied == And(valid_role, Not(exempt_role))
 
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

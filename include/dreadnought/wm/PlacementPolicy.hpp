@@ -190,25 +190,27 @@ private:
     {
         const uint32_t w   = (rect.width <= output.width) ? rect.width : output.width;
         const uint32_t h   = (rect.height <= output.height) ? rect.height : output.height;
-        const int32_t maxX = output.x + static_cast<int32_t>(output.width - w);
-        const int32_t maxY = output.y + static_cast<int32_t>(output.height - h);
-        int32_t x          = rect.x;
-        int32_t y          = rect.y;
-        if (x < output.x) {
-            x = output.x;
+        const int64_t minX = static_cast<int64_t>(output.x);
+        const int64_t minY = static_cast<int64_t>(output.y);
+        const int64_t maxX = minX + static_cast<int64_t>(output.width - w);
+        const int64_t maxY = minY + static_cast<int64_t>(output.height - h);
+        int64_t x          = static_cast<int64_t>(rect.x);
+        int64_t y          = static_cast<int64_t>(rect.y);
+        if (x < minX) {
+            x = minX;
         } else if (x > maxX) {
             x = maxX;
         } else {
             static_cast<void>(x);
         }
-        if (y < output.y) {
-            y = output.y;
+        if (y < minY) {
+            y = minY;
         } else if (y > maxY) {
             y = maxY;
         } else {
             static_cast<void>(y);
         }
-        return proto::PixelRect32 { x, y, w, h };
+        return proto::PixelRect32 { static_cast<int32_t>(x), static_cast<int32_t>(y), w, h };
     }
 
     /// @brief Centre preferred dimensions deterministically inside `output`.
@@ -221,9 +223,9 @@ private:
     {
         const uint32_t w = (prefW <= output.width) ? prefW : output.width;
         const uint32_t h = (prefH <= output.height) ? prefH : output.height;
-        const int32_t x  = output.x + static_cast<int32_t>((output.width - w) / 2U);
-        const int32_t y  = output.y + static_cast<int32_t>((output.height - h) / 2U);
-        return proto::PixelRect32 { x, y, w, h };
+        const int64_t x  = static_cast<int64_t>(output.x) + static_cast<int64_t>((output.width - w) / 2U);
+        const int64_t y  = static_cast<int64_t>(output.y) + static_cast<int64_t>((output.height - h) / 2U);
+        return proto::PixelRect32 { static_cast<int32_t>(x), static_cast<int32_t>(y), w, h };
     }
 
     /// @brief Fixed table storing saved deterministic placements.

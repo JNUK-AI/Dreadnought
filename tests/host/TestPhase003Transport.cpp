@@ -21,6 +21,7 @@ using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightSubmit;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::proto::DisplayMessageHeader;
 using dreadnought::proto::DisplayOp;
@@ -182,6 +183,9 @@ TEST(Phase003Unit, SharedBufferAndSubRegionArenaBounds)
     EXPECT_TRUE(buf.sealReadOnly());
     EXPECT_EQ(buf.accessMode(), BufferAccessMode::SealedReadOnly);
     EXPECT_FALSE(buf.writePixel32(0U, 0U, 0x55U));
+    EXPECT_FALSE(buf.bind(good, mem));
+    buf.releaseAfterRetirement();
+    EXPECT_FALSE(buf.isValid());
 
     EXPECT_EQ(alignUpBytes(0U, kArenaAlignmentBytes), 0U);
     EXPECT_EQ(alignUpBytes(10U, 3U), 0U);
@@ -279,7 +283,7 @@ TEST(Phase003Integration, FullHdAndControlEndpointWithAttenuatedCapability)
     EXPECT_TRUE(endpoint.isOpen());
     EXPECT_EQ(endpoint.endpointId(), 42ULL);
 
-    const CapabilityDescriptor root { 0U, 1ULL, kClientA, kAllRightsMask, ObjectKind::Surface };
+    const CapabilityDescriptor root = mintDescriptor(0U, 1ULL, kClientA, kAllRightsMask, ObjectKind::Surface);
     CapabilityDescriptor submitOnly { };
     ASSERT_TRUE(attenuateRights(root, kRightSubmit, submitOnly));
 
@@ -375,7 +379,7 @@ TEST(Phase003Security, ClientQuotaPreventsPoolStarvation)
 TEST(Phase003Security, ForgedAndUnauthorisedControlMessagesRejected)
 {
     ControlEndpoint endpoint { 7ULL };
-    const CapabilityDescriptor capA { 0U, 1ULL, kClientA, kRightRead, ObjectKind::Surface };
+    const CapabilityDescriptor capA = mintDescriptor(0U, 1ULL, kClientA, kRightRead, ObjectKind::Surface);
     DecodedControlRequest req { };
 
     EXPECT_EQ(
@@ -441,6 +445,11 @@ TEST(Phase003Fault, QuotaInvalidArgumentsUnderflowAndClientTableFull)
     EXPECT_EQ(tracker.releaseRegions(1000ULL, 3U), QuotaDecision::UnknownAllocation);
     EXPECT_EQ(tracker.releaseRegions(1000ULL, 1U), QuotaDecision::Granted);
     EXPECT_EQ(tracker.clientAllocated(1000ULL), 1U);
+    EXPECT_EQ(tracker.setClientQuota(1000ULL, 0U), QuotaDecision::InvalidArguments);
+    EXPECT_EQ(tracker.releaseRegions(1000ULL, 1U), QuotaDecision::Granted);
+    EXPECT_EQ(tracker.setClientQuota(1000ULL, kDefaultClientQuota), QuotaDecision::Granted);
+    EXPECT_EQ(tracker.acquireRegions(1000ULL, 4U), QuotaDecision::Granted);
+    EXPECT_EQ(tracker.setClientQuota(1000ULL, 2U), QuotaDecision::ClientQuotaExceeded);
 }
 
 } // namespace

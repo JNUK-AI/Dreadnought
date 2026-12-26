@@ -56,6 +56,7 @@ using dreadnought::isolation::InputEventKind;
 using dreadnought::isolation::InputFocusRouter;
 using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::isolation::RawInputEvent;
 using dreadnought::proto::PixelRect32;
@@ -185,13 +186,16 @@ TEST(Phase008Unit, AccessibleThemeContrastMathsAndZeroMotionValidation)
     EXPECT_EQ(theme.rejectedCount(), 3ULL);
 
     ThemeProfile standard { };
-    standard.mode                      = ThemeMode::Standard;
-    standard.metrics.borderWidthPx     = 2U;
-    standard.metrics.titleHeightPx     = 28U;
-    standard.metrics.borderColour      = 0xFFCBD5E1U;
-    standard.metrics.activeTitleColour = 0xFF0F172AU;
-    standard.transitionDurationMs      = 120U;
-    standard.reducedMotion             = false;
+    standard.mode                        = ThemeMode::Standard;
+    standard.metrics.borderWidthPx       = 2U;
+    standard.metrics.titleHeightPx       = 28U;
+    standard.metrics.borderColour        = 0xFFCBD5E1U;
+    standard.metrics.activeTitleColour   = 0xFF0F172AU;
+    standard.metrics.inactiveTitleColour = 0xFF1E293BU;
+    standard.metrics.closeColour         = 0xFFEF4444U;
+    standard.metrics.buttonSizePx        = 20U;
+    standard.transitionDurationMs        = 120U;
+    standard.reducedMotion               = false;
     ASSERT_TRUE(theme.applyProfile(standard));
     EXPECT_EQ(theme.effectiveTransitionMs(), 120U);
 
@@ -204,7 +208,7 @@ TEST(Phase008Unit, AccessibleThemeContrastMathsAndZeroMotionValidation)
 TEST(Phase008Unit, SemanticSurfaceTreeAuthorisationAndTitleSanitisation)
 {
     SemanticSurfaceTree unconfigured { };
-    const CapabilityDescriptor readCap { 0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface };
+    const CapabilityDescriptor readCap = mintDescriptor(0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface);
     SemanticSnapshot snap { };
     EXPECT_EQ(
         exportSnapshotForReader(unconfigured, kReaderBadge, readCap, snap), SemanticExportStatus::DeniedUnconfigured);
@@ -224,7 +228,7 @@ TEST(Phase008Unit, SemanticSurfaceTreeAuthorisationAndTitleSanitisation)
     EXPECT_TRUE(snap.nodes[0].focused);
     EXPECT_EQ(snap.nodes[0].role, SurfaceRole::Dialog);
     const std::string_view title(snap.nodes[0].title.data(), snap.nodes[0].titleLength);
-    EXPECT_EQ(title, "Bridge[31m!");
+    EXPECT_EQ(title, "Bridge!");
     EXPECT_FALSE(containsAnsiEscape(title));
     EXPECT_EQ(tree.exportCount(), 1ULL);
 
@@ -333,7 +337,7 @@ TEST(Phase008Integration, KeyboardNavigationUpdatesSemanticTreeAndDiagnostics)
     semantic.setFocusedSurface(focused.focusedSurfaceId);
     SemanticSnapshot snap { };
     ASSERT_EQ(exportSnapshotForReader(semantic, kReaderBadge,
-                  CapabilityDescriptor { 0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface }, snap),
+                  mintDescriptor(0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface), snap),
         SemanticExportStatus::Ok);
     EXPECT_TRUE(snap.nodes[0].focused);
     EXPECT_EQ(snap.pixelBytesExposed, 0ULL);
@@ -389,8 +393,8 @@ TEST(Phase008Security, UnauthorisedSemanticReaderAndSpoofedCapabilitiesFailClose
     ASSERT_TRUE(tree.upsertSurface(1U, SurfaceRole::Toplevel, PixelRect32 { 0, 0, 640U, 480U }, "Secret"));
     SemanticSnapshot snap { };
 
-    const CapabilityDescriptor rogueCap { 0U, 1ULL, kRogueBadge, kRightRead, ObjectKind::Surface };
-    const CapabilityDescriptor weakCap { 0U, 1ULL, kReaderBadge, kRightManage, ObjectKind::Surface };
+    const CapabilityDescriptor rogueCap = mintDescriptor(0U, 1ULL, kRogueBadge, kRightRead, ObjectKind::Surface);
+    const CapabilityDescriptor weakCap  = mintDescriptor(0U, 1ULL, kReaderBadge, kRightManage, ObjectKind::Surface);
     EXPECT_EQ(exportSnapshotForReader(tree, kRogueBadge, rogueCap, snap), SemanticExportStatus::DeniedBadgeMismatch);
     EXPECT_EQ(exportSnapshotForReader(tree, 0ULL, rogueCap, snap), SemanticExportStatus::DeniedBadgeMismatch);
     EXPECT_EQ(
@@ -405,10 +409,10 @@ TEST(Phase008Security, ControlCharacterInjectionInTitlesAndDiagnosticsStrippedCl
     SemanticSurfaceTree tree { kReaderBadge };
     ASSERT_TRUE(tree.upsertSurface(5U, SurfaceRole::Toplevel, PixelRect32 { 0, 0, 320U, 240U }, "A\x1b[2JB\r\n\tC"));
     SemanticSnapshot snap { };
-    ASSERT_EQ(exportSnapshotForReader(tree, kReaderBadge,
-                  CapabilityDescriptor { 0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface }, snap),
+    ASSERT_EQ(exportSnapshotForReader(
+                  tree, kReaderBadge, mintDescriptor(0U, 1ULL, kReaderBadge, kRightRead, ObjectKind::Surface), snap),
         SemanticExportStatus::Ok);
-    EXPECT_EQ(std::string_view(snap.nodes[0].title.data(), snap.nodes[0].titleLength), "A[2JBC");
+    EXPECT_EQ(std::string_view(snap.nodes[0].title.data(), snap.nodes[0].titleLength), "ABC");
 
     const FormattedDiagnostic diag = formatPlainDiagnostic(DiagnosticCode::InvalidUsage, "bad\x1b[31m\ninput", true);
     const std::string_view text(diag.text.data(), diag.length);

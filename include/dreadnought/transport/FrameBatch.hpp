@@ -90,13 +90,14 @@ public:
     /// @return `BatchCommitStatus::Ok` when the new batch is open for commands.
     [[nodiscard]] constexpr BatchCommitStatus beginFrame(uint64_t frameSequence) noexcept
     {
-        if ((m_surfaceId == 0U) || (frameSequence <= m_lastCommittedFrame)) {
+        if ((m_surfaceId == 0U) || (frameSequence <= m_lastCommittedFrame) || m_frameOpen) {
             return BatchCommitStatus::InvalidSurface;
         }
         m_frameSequence    = frameSequence;
         m_commandCount     = 0U;
         m_attachedBufferId = 0U;
         m_committed        = false;
+        m_frameOpen        = true;
         m_damage.clear();
         return BatchCommitStatus::Ok;
     }
@@ -106,7 +107,7 @@ public:
     /// @return `BatchCommitStatus::Ok` on success, or an explicit rejection code.
     [[nodiscard]] constexpr BatchCommitStatus appendCommand(const BatchCommand& command) noexcept
     {
-        if (m_surfaceId == 0U) {
+        if ((m_surfaceId == 0U) || ((!m_frameOpen) && (!m_committed))) {
             return BatchCommitStatus::InvalidSurface;
         }
         if (m_committed) {
@@ -134,7 +135,7 @@ public:
     /// @return `BatchCommitStatus::Ok` on success, or an explicit rejection code.
     [[nodiscard]] constexpr BatchCommitStatus commitFrame(CommittedFrameMessage& outMessage) noexcept
     {
-        if (m_surfaceId == 0U) {
+        if ((m_surfaceId == 0U) || ((!m_frameOpen) && (!m_committed))) {
             return BatchCommitStatus::InvalidSurface;
         }
         if (m_committed) {
@@ -157,9 +158,32 @@ public:
         outMessage.ipcMessageCount  = 1U;
 
         m_committed          = true;
+        m_frameOpen          = false;
         m_lastCommittedFrame = m_frameSequence;
         ++m_totalCommits;
         return BatchCommitStatus::Ok;
+    }
+
+    /// @brief Read one queued command by zero-based index.
+    /// @param index Command index below `commandCount()`.
+    /// @param outCmd Destination command written on success.
+    /// @return True when `index` refers to a queued command.
+    [[nodiscard]] constexpr bool commandAt(size_t index, BatchCommand& outCmd) const noexcept
+    {
+        if (index >= m_commandCount) {
+            return false;
+        }
+        outCmd = m_commands[index];
+        return true;
+    }
+
+    /// @brief Read one coalesced damage rectangle by zero-based index.
+    /// @param index Rectangle index below `damageCount()`.
+    /// @param outRect Destination rectangle written on success.
+    /// @return True when `index` refers to an active damage rectangle.
+    [[nodiscard]] constexpr bool damageRectAt(size_t index, DamageRect& outRect) const noexcept
+    {
+        return m_damage.rectAt(index, outRect);
     }
 
     /// @brief Return count of commands queued in the current frame.
@@ -209,6 +233,8 @@ private:
     uint64_t m_totalCommits { 0ULL };
     /// @brief True after committing the active frame.
     bool m_committed { false };
+    /// @brief True while a frame batch is open between `beginFrame` and `commitFrame`.
+    bool m_frameOpen { false };
 };
 
 } // namespace dreadnought::transport

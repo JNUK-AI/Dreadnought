@@ -8,42 +8,38 @@ composite_step = Int("composite_step")
 calibrate_step = Int("calibrate_step")
 scanout_step = Int("scanout_step")
 
-domain = And(
-    composite_step >= 0,
-    calibrate_step >= 0,
-    scanout_step >= 0,
-    Implies(
-        tile_scanned,
-        And(table_ready, composite_step < calibrate_step, calibrate_step < scanout_step),
-    ),
-)
-
-claim = Implies(
-    tile_scanned,
-    And(table_ready, composite_step < calibrate_step, calibrate_step < scanout_step),
-)
-
-witness = And(
-    tile_scanned,
-    table_ready,
+stage_order = And(
     composite_step == 1,
     calibrate_step == 2,
     scanout_step == 3,
+    table_ready,
 )
 
-# Faulty rule: scanout executes before calibration completes.
-mutant = And(tile_scanned, scanout_step <= calibrate_step)
+domain = Implies(tile_scanned, stage_order)
 
+claim = Implies(
+    tile_scanned,
+    And(table_ready, composite_step < scanout_step, composite_step < calibrate_step, calibrate_step < scanout_step),
+)
+
+witness = And(tile_scanned, table_ready, composite_step == 1, calibrate_step == 2, scanout_step == 3)
+
+# Faulty rule: scanout executes before calibration completes.
+mutant_domain = Implies(
+    tile_scanned,
+    And(composite_step == 1, scanout_step == 2, calibrate_step == 3, table_ready),
+)
 
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

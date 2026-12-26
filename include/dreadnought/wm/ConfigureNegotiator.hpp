@@ -178,8 +178,7 @@ public:
     {
         uint32_t cancelled = 0U;
         for (size_t i = 0U; i < kMaxNegotiatedSurfaces; ++i) {
-            if ((m_slots[i].active) && (m_slots[i].hasPending)) {
-                static_cast<void>(m_slots[i].latch.cancelPendingProposal());
+            if ((m_slots[i].active) && (m_slots[i].hasPending) && m_slots[i].latch.cancelPendingProposal()) {
                 m_slots[i].pending    = ConfigureProposal { };
                 m_slots[i].hasPending = false;
                 ++cancelled;

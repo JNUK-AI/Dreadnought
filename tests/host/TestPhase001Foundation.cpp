@@ -76,7 +76,7 @@ TEST(Phase001Unit, IdlDigestAcceptsSingleMatchingSchemaAndRejectsMismatch)
 
 TEST(Phase001Unit, BindingsRecogniseAllOpcodesAndRoundTripHeaders)
 {
-    const std::array<DisplayOp, 15U> allOps = {
+    const std::array<DisplayOp, 16U> allOps = {
         DisplayOp::CreateSurface,
         DisplayOp::DestroySurface,
         DisplayOp::AssignColourSpace,
@@ -91,13 +91,14 @@ TEST(Phase001Unit, BindingsRecogniseAllOpcodesAndRoundTripHeaders)
         DisplayOp::AckConfigure,
         DisplayOp::QueryOutputs,
         DisplayOp::QuerySemanticTree,
+        DisplayOp::AdoptWmSnapshot,
         DisplayOp::Shutdown,
     };
     for (const DisplayOp op : allOps) {
         EXPECT_TRUE(isKnownDisplayOp(static_cast<uint64_t>(op)));
     }
     EXPECT_FALSE(isKnownDisplayOp(0x5FFULL));
-    EXPECT_FALSE(isKnownDisplayOp(0x60FULL));
+    EXPECT_FALSE(isKnownDisplayOp(0x610ULL));
     EXPECT_FALSE(isKnownDisplayOp(0x700ULL));
 
     DisplayMessageHeader header { };

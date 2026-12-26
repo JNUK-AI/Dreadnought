@@ -83,9 +83,11 @@ public:
         if ((m_hasPending) && (proposal.serial <= m_pending.serial)) {
             return false;
         }
-        m_pending     = proposal;
-        m_hasPending  = true;
-        m_clientAcked = false;
+        const uint64_t graceStart = (m_hasPending && (!m_clientAcked)) ? m_pending.issuedAtMs : proposal.issuedAtMs;
+        m_pending                 = proposal;
+        m_pending.issuedAtMs      = graceStart;
+        m_hasPending              = true;
+        m_clientAcked             = false;
         return true;
     }
 
@@ -143,12 +145,11 @@ public:
     /// @return True when a pending proposal existed and was discarded.
     [[nodiscard]] constexpr bool cancelPendingProposal() noexcept
     {
-        if (!m_hasPending) {
+        if ((!m_hasPending) || m_clientAcked) {
             return false;
         }
         m_pending       = ResizeProposal { };
         m_hasPending    = false;
-        m_clientAcked   = false;
         m_latched.state = LatchState::Steady;
         return true;
     }

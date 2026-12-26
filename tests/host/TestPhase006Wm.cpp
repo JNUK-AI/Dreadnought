@@ -41,6 +41,7 @@ using dreadnought::isolation::CapabilityDescriptor;
 using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::proto::PixelRect32;
 using dreadnought::transport::ArenaSlice;
@@ -128,7 +129,7 @@ constexpr bool kOptimisedBuild = false;
 constexpr CapabilityDescriptor makeWmCap(
     uint64_t ownerBadge, uint64_t generation, uint32_t rights = kRightRead | kRightWrite | kRightManage) noexcept
 {
-    return CapabilityDescriptor { 1U, generation, ownerBadge, rights, ObjectKind::Output };
+    return mintDescriptor(1U, generation, ownerBadge, rights, ObjectKind::WindowManager);
 }
 
 TEST(Phase006Unit, WmSessionAuthorityAndLayoutTransactions)
@@ -353,9 +354,9 @@ TEST(Phase006Unit, HybridWorkspaceTreeAndMonitorWorkspaceMap)
     ASSERT_TRUE(tree.tiledNodeAt(2U, n2));
     TileNode unused { };
     EXPECT_FALSE(tree.tiledNodeAt(9U, unused));
-    EXPECT_EQ(n0.bounds.width, 960U);
+    EXPECT_EQ(n0.bounds.width, 639U);
     EXPECT_EQ(n1.bounds.height, 432U);
-    EXPECT_EQ(n2.bounds.width, 960U);
+    EXPECT_EQ(n2.bounds.width, 1281U);
     EXPECT_EQ(n2.bounds.height, 648U);
 
     EXPECT_FALSE(tree.removeTiled(99U));
@@ -657,6 +658,12 @@ TEST(Phase006Perf, RetileSixtyFourSurfacesWithinFrameBudget)
     EXPECT_LE(wallMs, budgetMs);
     EXPECT_EQ(tree.tiledCount(), kMaxTiledSurfaces);
     EXPECT_EQ(tree.floatingLayer().count(), 16U);
+    for (size_t i = 0U; i < kMaxTiledSurfaces; ++i) {
+        TileNode node { };
+        ASSERT_TRUE(tree.tiledNodeAt(i, node));
+        EXPECT_EQ(node.bounds.width, 480U);
+        EXPECT_EQ(node.bounds.height, 270U);
+    }
 
     WmSessionAuthority wmAuthority { kWmBadge };
     ASSERT_EQ(attachWmSession(wmAuthority, kWmBadge, makeWmCap(kWmBadge, 1ULL)), WmAttachResult::Ok);

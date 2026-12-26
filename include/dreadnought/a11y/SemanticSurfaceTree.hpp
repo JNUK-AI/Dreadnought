@@ -108,6 +108,24 @@ public:
         return true;
     }
 
+    /// @brief Assign one active semantic node to `workspaceId`.
+    /// @param surfaceId Non-zero target surface identifier.
+    /// @param workspaceId Non-zero workspace identifier owning this surface.
+    /// @return True when found and updated.
+    [[nodiscard]] constexpr bool setSurfaceWorkspace(uint32_t surfaceId, uint32_t workspaceId) noexcept
+    {
+        if ((surfaceId == 0U) || (workspaceId == 0U)) {
+            return false;
+        }
+        for (size_t i = 0U; i < m_count; ++i) {
+            if (m_nodes[i].surfaceId == surfaceId) {
+                m_nodes[i].workspaceId = workspaceId;
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// @brief Remove one destroyed surface node while compacting active entries.
     /// @param surfaceId Non-zero target surface identifier.
     /// @return True when found and removed.
@@ -128,6 +146,9 @@ public:
         }
         --m_count;
         m_nodes[m_count] = SemanticNode { };
+        if (m_focusedSurfaceId == surfaceId) {
+            m_focusedSurfaceId = 0U;
+        }
         return true;
     }
 
@@ -194,14 +215,26 @@ public:
     }
 
 private:
-    /// @brief Strip `ANSI` escapes and control characters when copying a title.
+    /// @brief Strip `ANSI` `CSI` escapes and control characters when copying a title.
     /// @param rawTitle Untrusted input title view.
     /// @param node Destination node receiving printable `ASCII` bytes.
     static constexpr void copySanitisedTitle(std::string_view rawTitle, SemanticNode& node) noexcept
     {
         size_t written = 0U;
+        bool inCsi     = false;
         for (size_t i = 0U; (i < rawTitle.size()) && (written < (kMaxSemanticTitleBytes - 1U)); ++i) {
             const uint8_t ch = static_cast<uint8_t>(rawTitle[i]);
+            if (inCsi) {
+                if ((ch >= 0x40U) && (ch <= 0x7EU)) {
+                    inCsi = false;
+                }
+                continue;
+            }
+            if ((ch == 0x1BU) && ((i + 1U) < rawTitle.size()) && (rawTitle[i + 1U] == '[')) {
+                inCsi = true;
+                ++i;
+                continue;
+            }
             if ((ch >= 0x20U) && (ch <= 0x7EU)) {
                 node.title[written] = static_cast<char>(ch);
                 ++written;

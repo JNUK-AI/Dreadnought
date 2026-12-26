@@ -87,6 +87,9 @@ public:
         if (leases.queryState(request.frame.bufferId) != LeaseState::CompositorLocked) {
             return FlipScheduleStatus::InvalidBufferOrBackend;
         }
+        if (m_pending.armed) {
+            return FlipScheduleStatus::InvalidBufferOrBackend;
+        }
         m_pending = CommitTicket {
             request.frame.bufferId,
             request.frame.frameSequence,

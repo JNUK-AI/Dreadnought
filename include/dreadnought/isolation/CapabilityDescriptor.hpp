@@ -20,27 +20,52 @@ enum class ObjectKind : uint8_t {
     Shortcut = 4U,
     /// @brief Privileged display calibrator capability.
     Calibrator = 5U,
+    /// @brief Exclusive authenticated window manager capability.
+    WindowManager = 6U,
+    /// @brief Privileged display server control capability.
+    Control = 7U,
 };
 
 /// @brief Permission bit granting read access to a referenced object.
-/// @satisfies REQ-DS-002-01
 inline constexpr uint32_t kRightRead = 1U << 0U;
 
 /// @brief Permission bit granting write access to a referenced object.
-/// @satisfies REQ-DS-002-01
 inline constexpr uint32_t kRightWrite = 1U << 1U;
 
 /// @brief Permission bit granting frame submission on a surface object.
-/// @satisfies REQ-DS-002-01
 inline constexpr uint32_t kRightSubmit = 1U << 2U;
 
 /// @brief Permission bit granting management and destruction rights.
-/// @satisfies REQ-DS-002-01
 inline constexpr uint32_t kRightManage = 1U << 3U;
 
 /// @brief Bitmask covering every defined capability permission bit.
-/// @satisfies REQ-DS-002-01
 inline constexpr uint32_t kAllRightsMask = kRightRead | kRightWrite | kRightSubmit | kRightManage;
+
+/// @brief Default domain-separated secret used for in-process capability tags.
+inline constexpr uint64_t kDefaultCapabilitySecret = 0xD8EA941F7B23C651ULL;
+
+/// @brief Compute a `64`-bit authentication tag binding all descriptor fields.
+/// @param slotIndex Table slot index inside the owning registry.
+/// @param generation Non-zero monotonic generation tag.
+/// @param ownerBadge Kernel-stamped owner badge identifier.
+/// @param rights Permission bitmask subset of `kAllRightsMask`.
+/// @param kind Protocol object category.
+/// @return Deterministic `64`-bit `SplitMix64` integrity tag.
+/// @satisfies REQ-DS-002-01
+[[nodiscard]] constexpr uint64_t computeCapabilityTag(
+    uint32_t slotIndex, uint64_t generation, uint64_t ownerBadge, uint32_t rights, ObjectKind kind) noexcept
+{
+    uint64_t state = kDefaultCapabilitySecret ^ (static_cast<uint64_t>(slotIndex) * 0x9E3779B97F4A7C15ULL);
+    state ^= (generation + 0xBF58476D1CE4E5B9ULL);
+    state = (state ^ (state >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+    state ^= ownerBadge;
+    state = (state ^ (state >> 27U)) * 0x94D049BB133111EBULL;
+    state ^= (static_cast<uint64_t>(rights) << 8U) | static_cast<uint64_t>(kind);
+    state              = (state ^ (state >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+    state              = (state ^ (state >> 27U)) * 0x94D049BB133111EBULL;
+    const uint64_t tag = state ^ (state >> 31U);
+    return (tag == 0ULL) ? 1ULL : tag;
+}
 
 /// @brief Unforgeable capability descriptor referencing one protocol object.
 /// @satisfies REQ-DS-002-01
@@ -55,7 +80,30 @@ struct CapabilityDescriptor {
     uint32_t rights { 0U };
     /// @brief Protocol object kind addressed by this descriptor.
     ObjectKind kind { ObjectKind::Invalid };
+    /// @brief Integrity tag authenticating every descriptor field against tampering.
+    uint64_t authTag { 0ULL };
 };
+
+/// @brief Mint a tagged capability descriptor binding all fields against tampering.
+/// @param slotIndex Table slot index inside the owning registry.
+/// @param generation Non-zero monotonic generation tag.
+/// @param ownerBadge Kernel-stamped owner badge identifier.
+/// @param rights Permission bitmask subset of `kAllRightsMask`.
+/// @param kind Protocol object category.
+/// @return Sealed `CapabilityDescriptor` with valid `authTag`.
+/// @satisfies REQ-DS-002-01
+[[nodiscard]] constexpr CapabilityDescriptor mintDescriptor(
+    uint32_t slotIndex, uint64_t generation, uint64_t ownerBadge, uint32_t rights, ObjectKind kind) noexcept
+{
+    return CapabilityDescriptor {
+        slotIndex,
+        generation,
+        ownerBadge,
+        rights,
+        kind,
+        computeCapabilityTag(slotIndex, generation, ownerBadge, rights, kind),
+    };
+}
 
 /// @brief Validate descriptor integrity, caller identity, and required permission bits.
 /// @param descriptor Candidate capability descriptor to check.
@@ -78,6 +126,11 @@ struct CapabilityDescriptor {
     if ((requiredRights == 0U) || ((requiredRights & ~kAllRightsMask) != 0U)) {
         return false;
     }
+    const uint64_t expectedTag = computeCapabilityTag(
+        descriptor.slotIndex, descriptor.generation, descriptor.ownerBadge, descriptor.rights, descriptor.kind);
+    if ((descriptor.authTag == 0ULL) || (descriptor.authTag != expectedTag)) {
+        return false;
+    }
     return (descriptor.rights & requiredRights) == requiredRights;
 }
 
@@ -93,8 +146,7 @@ struct CapabilityDescriptor {
     if (!validateDescriptor(parent, parent.ownerBadge, requestedRights)) {
         return false;
     }
-    outChild        = parent;
-    outChild.rights = requestedRights;
+    outChild = mintDescriptor(parent.slotIndex, parent.generation, parent.ownerBadge, requestedRights, parent.kind);
     return true;
 }
 

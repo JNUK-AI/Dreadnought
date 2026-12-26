@@ -89,6 +89,7 @@ public:
         m_activeGeneration = tableGeneration;
         m_expectedTiles    = dirtyTileCount;
         m_calibratedTiles  = 0U;
+        m_seenTiles        = std::array<uint64_t, 32U> { };
         m_frameOpen        = true;
         return true;
     }
@@ -105,7 +106,9 @@ public:
             return false;
         }
         applyPixels(frame, dirtyTile, lut);
-        ++m_calibratedTiles;
+        if (markTileCalibrated(dirtyTile)) {
+            ++m_calibratedTiles;
+        }
         m_totalPixelsCalibrated += static_cast<uint64_t>(dirtyTile.width) * static_cast<uint64_t>(dirtyTile.height);
         return true;
     }
@@ -248,14 +251,36 @@ private:
         }
     }
 
+    /// @brief Record a tile coordinate in the `2048`-bit per-frame deduplication set.
+    /// @param tile Validated dirty tile rectangle.
+    /// @return True when this tile was not yet calibrated during the active frame.
+    [[nodiscard]] constexpr bool markTileCalibrated(const proto::PixelRect32& tile) noexcept
+    {
+        const uint32_t tx  = static_cast<uint32_t>(tile.x) / kCalibrationTilePx;
+        const uint32_t ty  = static_cast<uint32_t>(tile.y) / kCalibrationTilePx;
+        const size_t index = (static_cast<size_t>(ty) * 60U) + static_cast<size_t>(tx);
+        if (index >= (m_seenTiles.size() * 64U)) {
+            return true;
+        }
+        const size_t word  = index >> 6U;
+        const uint64_t bit = 1ULL << (index & 63U);
+        if ((m_seenTiles[word] & bit) != 0ULL) {
+            return false;
+        }
+        m_seenTiles[word] |= bit;
+        return true;
+    }
+
     /// @brief Table generation snapshotted for the active frame pass.
     uint64_t m_activeGeneration { 0ULL };
     /// @brief Dirty tile count expected before scanout clearance.
     uint32_t m_expectedTiles { 0U };
-    /// @brief Dirty tile count calibrated in the active frame pass.
+    /// @brief Distinct dirty tile count calibrated in the active frame pass.
     uint32_t m_calibratedTiles { 0U };
     /// @brief Cumulative pixel count calibrated across all frames.
     uint64_t m_totalPixelsCalibrated { 0ULL };
+    /// @brief Fixed `2048`-bit set preventing duplicate tile counts on `4K` frames.
+    std::array<uint64_t, 32U> m_seenTiles { };
     /// @brief True while one frame calibration pass remains open.
     bool m_frameOpen { false };
 };

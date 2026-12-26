@@ -48,12 +48,24 @@ target_link_libraries(dreadnought_phase007_tests PRIVATE dreadnought GTest::gtes
 target_compile_options(dreadnought_phase007_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME unit_phase007_supervision COMMAND dreadnought_phase007_tests)
 
+add_executable(dreadnought-display apps/display.cpp)
+target_link_libraries(dreadnought-display PRIVATE dreadnought rt)
+target_compile_options(dreadnought-display PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(dreadnought-wm apps/wm.cpp)
+target_link_libraries(dreadnought-wm PRIVATE dreadnought)
+target_compile_options(dreadnought-wm PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(dreadnought-displaycal apps/displaycal.cpp)
+target_link_libraries(dreadnought-displaycal PRIVATE dreadnought)
+target_compile_options(dreadnought-displaycal PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+
 add_executable(dreadnoughtctl apps/dreadnoughtctl.cpp)
 target_link_libraries(dreadnoughtctl PRIVATE dreadnought)
 target_compile_options(dreadnoughtctl PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
 
 add_executable(displayconf apps/displayconf.cpp)
-target_link_libraries(displayconf PRIVATE dreadnought)
+target_link_libraries(displayconf PRIVATE dreadnought rt)
 target_compile_options(displayconf PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
 
 add_executable(dreadnought_phase008_tests tests/host/TestPhase008Release.cpp)

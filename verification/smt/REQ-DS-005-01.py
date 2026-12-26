@@ -6,29 +6,25 @@ from z3 import And, Bool, Implies, Int, Not, Solver, sat, unsat
 lease_state = Int("lease_state")
 submission_accepted = Bool("submission_accepted")
 
-domain = And(
-    lease_state >= 1,
-    lease_state <= 3,
-    Implies(submission_accepted, lease_state == 1),
-)
+domain = And(lease_state >= 1, lease_state <= 3, submission_accepted == (lease_state == 1))
 
-claim = Implies(submission_accepted, lease_state == 1)
+claim = Not(And(submission_accepted, lease_state != 1))
 
 witness = And(lease_state == 1, submission_accepted)
 
-# Faulty rule: accept a client submission referencing a buffer locked for scanout.
-mutant = And(lease_state == 3, submission_accepted)
-
+# Faulty rule: accept submissions while the buffer is locked for scanout.
+mutant_domain = And(lease_state >= 1, lease_state <= 3, submission_accepted == (lease_state >= 1))
 
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

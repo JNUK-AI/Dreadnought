@@ -1,4 +1,4 @@
-"""Presentation scheduler flips calibrated backbuffers strictly at VBlank without async tearing."""
+"""Presentation scheduler flips calibrated backbuffers strictly at VBlank."""
 
 from z3 import And, Bool, Implies, Not, Solver, sat, unsat
 
@@ -7,38 +7,25 @@ at_vblank_boundary = Bool("at_vblank_boundary")
 async_tearing_mode = Bool("async_tearing_mode")
 flip_committed = Bool("flip_committed")
 
-domain = And(
-    Implies(
-        flip_committed,
-        And(backbuffer_calibrated, at_vblank_boundary, Not(async_tearing_mode)),
-    ),
-)
+domain = flip_committed == And(backbuffer_calibrated, at_vblank_boundary, Not(async_tearing_mode))
 
-claim = Implies(
-    flip_committed,
-    And(backbuffer_calibrated, at_vblank_boundary, Not(async_tearing_mode)),
-)
+claim = Not(And(flip_committed, Not(And(backbuffer_calibrated, at_vblank_boundary, Not(async_tearing_mode)))))
 
-witness = And(
-    backbuffer_calibrated,
-    at_vblank_boundary,
-    Not(async_tearing_mode),
-    flip_committed,
-)
+witness = And(backbuffer_calibrated, at_vblank_boundary, Not(async_tearing_mode), flip_committed)
 
-# Faulty rule: commit an asynchronous tearing flip outside vertical blanking.
-mutant = And(flip_committed, async_tearing_mode, Not(at_vblank_boundary))
-
+# Faulty rule: permit asynchronous tearing flips outside vertical blanking.
+mutant_domain = flip_committed == backbuffer_calibrated
 
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

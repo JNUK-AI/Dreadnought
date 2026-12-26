@@ -183,6 +183,8 @@ binary_name = "dreadnought_host_cov"
 compiler = "/usr/bin/clang++"
 timeout_s = 120.0
 require_all_glob = "tests/host/*.cpp"
+require_all_fuzz_glob = "tests/fuzz/*.cpp"
+require_fuzz_assertions = true
 include_dirs = ["include"]
 
 [[sanitisers.test_suites]]
@@ -659,10 +661,10 @@ tests_run = 2
 [[testing.gates]]
 id = "usability_dreadnoughtctl_cli"
 category = "usability"
-driver = "command"
-cmd = ["{build_dir}/dreadnoughtctl", "status"]
-stdout_regex = "\\[OK\\] dreadnoughtctl"
-tests_run = 1
+driver = "cli_ux_a11y"
+mode = "usability"
+entrypoint = "{build_dir}/dreadnoughtctl"
+subcommands = ["status", "outputs", "theme", "shortcuts"]
 
 [[testing.gates]]
 id = "usability_operator_diagnostics"
@@ -675,11 +677,10 @@ tests_run = 2
 [[testing.gates]]
 id = "accessibility_monochrome_cli"
 category = "accessibility"
-driver = "command"
-cmd = ["{build_dir}/dreadnoughtctl", "theme"]
-env = { NO_COLOR = "1", NO_COLOUR = "1" }
-stdout_regex = "^\\[OK\\] dreadnoughtctl: theme: high-contrast"
-tests_run = 1
+driver = "cli_ux_a11y"
+mode = "accessibility"
+entrypoint = "{build_dir}/dreadnoughtctl"
+extra_probes = [["status"], ["theme"]]
 
 [[testing.gates]]
 id = "accessibility_keyboard_theme_semantic"

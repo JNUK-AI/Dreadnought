@@ -51,7 +51,8 @@ public:
         size_t freeSlot = calibrator::kMaxCalibratedOutputs;
         for (size_t i = 0U; i < calibrator::kMaxCalibratedOutputs; ++i) {
             if ((m_pinned[i].active) && (m_pinned[i].outputId == outputId)) {
-                m_pinned[i] = PinnedOutputCalibration { outputId, snap.generation, snap.isBootIdentity, true };
+                m_pinned[i]       = PinnedOutputCalibration { outputId, snap.generation, snap.isBootIdentity, true };
+                m_pinnedTables[i] = snap.table;
                 return true;
             }
             if ((!m_pinned[i].active) && (freeSlot == calibrator::kMaxCalibratedOutputs)) {
@@ -61,7 +62,8 @@ public:
         if (freeSlot == calibrator::kMaxCalibratedOutputs) {
             return false;
         }
-        m_pinned[freeSlot] = PinnedOutputCalibration { outputId, snap.generation, snap.isBootIdentity, true };
+        m_pinned[freeSlot]       = PinnedOutputCalibration { outputId, snap.generation, snap.isBootIdentity, true };
+        m_pinnedTables[freeSlot] = snap.table;
         ++m_pinnedCount;
         return true;
     }
@@ -73,7 +75,8 @@ public:
     {
         for (size_t i = 0U; i < calibrator::kMaxCalibratedOutputs; ++i) {
             if ((m_pinned[i].active) && (m_pinned[i].outputId == outputId)) {
-                m_pinned[i] = PinnedOutputCalibration { };
+                m_pinned[i]       = PinnedOutputCalibration { };
+                m_pinnedTables[i] = colour::CalibrationLut { };
                 --m_pinnedCount;
                 return true;
             }
@@ -140,6 +143,31 @@ public:
         return false;
     }
 
+    /// @brief Restore any missing or reverted pinned output calibration tables.
+    /// @param map Target per-output calibration map receiving restored tables.
+    /// @param authority Configured `displaycal` authority guard.
+    /// @param credentials Authorised calibrator badge and capability pair.
+    /// @return Number of outputs restored from pinned snapshots.
+    [[nodiscard]] constexpr uint32_t restorePinnedOutputs(calibrator::OutputCalibrationMap& map,
+        calibrator::CalibrationAuthority& authority,
+        const calibrator::CalibratorCredentials& credentials) const noexcept
+    {
+        uint32_t restored = 0U;
+        for (size_t i = 0U; i < calibrator::kMaxCalibratedOutputs; ++i) {
+            if (!m_pinned[i].active) {
+                continue;
+            }
+            calibrator::CalibrationSnapshot snap { };
+            const bool present = map.lookupOutputTable(m_pinned[i].outputId, snap);
+            if ((!present) || (snap.generation < m_pinned[i].pinnedGeneration)) {
+                if (map.bindOutputTable(m_pinned[i].outputId, authority, credentials, m_pinnedTables[i])) {
+                    ++restored;
+                }
+            }
+        }
+        return restored;
+    }
+
     /// @brief Return count of active pinned output calibration entries.
     /// @return Pinned output count bounded by `kMaxCalibratedOutputs`.
     [[nodiscard]] constexpr uint32_t pinnedCount() const noexcept
@@ -157,6 +185,8 @@ public:
 private:
     /// @brief Fixed array retaining pinned calibration generations per output.
     std::array<PinnedOutputCalibration, calibrator::kMaxCalibratedOutputs> m_pinned { };
+    /// @brief Fixed array storing pinned calibration table payloads per output.
+    std::array<colour::CalibrationLut, calibrator::kMaxCalibratedOutputs> m_pinnedTables { };
     /// @brief Active pinned output count.
     uint32_t m_pinnedCount { 0U };
     /// @brief Monotonic counter incremented on every `retainOnCalibratorExit`.

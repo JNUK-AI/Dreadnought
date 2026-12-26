@@ -63,6 +63,7 @@ using dreadnought::isolation::CapabilityDescriptor;
 using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::proto::OutputModeWire;
 using dreadnought::proto::PixelRect32;
@@ -89,12 +90,8 @@ constexpr bool kOptimisedBuild = false;
 
 CalibratorCredentials makeValidCredentials(uint64_t badge = kCalibratorBadge)
 {
-    CapabilityDescriptor cap { };
-    cap.slotIndex  = 1U;
-    cap.generation = 1ULL;
-    cap.ownerBadge = badge;
-    cap.rights     = kRightRead | kRightWrite | kRightManage;
-    cap.kind       = ObjectKind::Calibrator;
+    const CapabilityDescriptor cap
+        = mintDescriptor(1U, 1ULL, badge, kRightRead | kRightWrite | kRightManage, ObjectKind::Calibrator);
     return CalibratorCredentials { badge, cap };
 }
 
@@ -276,12 +273,21 @@ TEST(Phase004Unit, TileCalibrationAndStoreBasics)
 
     const CalibrationLut clampedLut = makeWarmLut(240U, -100, 100);
     pixels[0]                       = 0xFF402020U;
+    // Recalibrating the same tile does not advance calibratedTiles; second distinct tile does.
     ASSERT_TRUE(applyTileCalibration(pipeline, view, tile, clampedLut));
     EXPECT_EQ(pixels[0], 0xFFFF0084U);
+    EXPECT_EQ(pipeline.calibratedTiles(), 1U);
+    EXPECT_FALSE(pipeline.isReadyForScanout());
+    std::vector<uint32_t> widePixels(2U * kCalibrationTilePx * kCalibrationTilePx, 0U);
+    FrameSurfaceView wideView { std::span<uint32_t>(widePixels.data(), widePixels.size()), 2U * kCalibrationTilePx,
+        kCalibrationTilePx, 2U * kCalibrationTilePx };
+    const PixelRect32 secondTile { static_cast<int32_t>(kCalibrationTilePx), 0, kCalibrationTilePx,
+        kCalibrationTilePx };
+    ASSERT_TRUE(applyTileCalibration(pipeline, wideView, secondTile, store.activeTable()));
     EXPECT_TRUE(pipeline.isReadyForScanout());
     EXPECT_EQ(pipeline.calibratedTiles(), 2U);
     EXPECT_EQ(pipeline.activeGeneration(), 1ULL);
-    EXPECT_EQ(pipeline.totalPixelsCalibrated(), static_cast<uint64_t>(2U * kCalibrationTilePx * kCalibrationTilePx));
+    EXPECT_EQ(pipeline.totalPixelsCalibrated(), static_cast<uint64_t>(3U * kCalibrationTilePx * kCalibrationTilePx));
     EXPECT_TRUE(pipeline.finishScanout());
 }
 

@@ -7,36 +7,31 @@
 namespace dreadnought::proto {
 
 /// @brief Minimum supported output width or height in pixels.
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMinDimensionPx = 64U;
 
 /// @brief Maximum supported output width or height in pixels.
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMaxDimensionPx = 16384U;
 
 /// @brief Minimum supported output refresh rate in hertz.
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMinRefreshHz = 24U;
 
 /// @brief Maximum supported output refresh rate in hertz.
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMaxRefreshHz = 480U;
 
 /// @brief Minimum supported milli-scale `HiDPI` density factor (`1.0x`).
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMinScaleMilli = 1000U;
 
 /// @brief Maximum supported milli-scale `HiDPI` density factor (`4.0x`).
-/// @satisfies REQ-DS-004-05
 inline constexpr uint32_t kMaxScaleMilli = 4000U;
 
 /// @brief Fixed wire byte size of `OutputModeWire`.
-/// @satisfies REQ-DS-004-05
 inline constexpr size_t kOutputModeWireBytes = 24U;
 
 /// @brief Bytes per pixel for supported `32`-bit scanout modes.
-/// @satisfies REQ-DS-004-05
 inline constexpr uint64_t kBytesPerPixel32 = 4ULL;
+
+/// @brief Upper bound on single-output framebuffer byte size (`1073741824 B`).
+inline constexpr uint64_t kMaxOutputFrameBytes = 1073741824ULL;
 
 /// @brief Wire rectangle using `32`-bit signed origin and unsigned extents.
 /// @satisfies REQ-DS-004-05
@@ -93,9 +88,11 @@ static_assert(sizeof(OutputModeWire) == 24U, "OutputModeWire must be 24 B");
     if ((!widthOk) || (!heightOk)) {
         return false;
     }
-    const uint64_t minStride = static_cast<uint64_t>(mode.widthPx) * kBytesPerPixel32;
-    const bool strideAligned = (mode.strideBytes % 4U) == 0U;
-    if ((!strideAligned) || (static_cast<uint64_t>(mode.strideBytes) < minStride)) {
+    const uint64_t minStride  = static_cast<uint64_t>(mode.widthPx) * kBytesPerPixel32;
+    const bool strideAligned  = (mode.strideBytes % 4U) == 0U;
+    const uint64_t frameBytes = static_cast<uint64_t>(mode.strideBytes) * static_cast<uint64_t>(mode.heightPx);
+    if ((!strideAligned) || (static_cast<uint64_t>(mode.strideBytes) < minStride)
+        || (frameBytes > kMaxOutputFrameBytes)) {
         return false;
     }
     const bool refreshOk = (mode.refreshHz >= kMinRefreshHz) && (mode.refreshHz <= kMaxRefreshHz);

@@ -1,6 +1,6 @@
 """Resize latch co-latches decorations and content onto one shared frame serial."""
 
-from z3 import And, Bool, Implies, Int, Not, Solver, sat, unsat
+from z3 import And, Bool, If, Int, Not, Solver, sat, unsat
 
 prior_serial = Int("prior_serial")
 pending_serial = Int("pending_serial")
@@ -11,62 +11,42 @@ latched_ssd_serial = Int("latched_ssd_serial")
 latched_frame_serial = Int("latched_frame_serial")
 matte_active = Bool("matte_active")
 
+advance = If(ack_received, True, elapsed_ms >= grace_ms)
+
 domain = And(
     prior_serial >= 1,
     pending_serial > prior_serial,
     elapsed_ms >= 0,
     grace_ms == 100,
-    Implies(
-        ack_received,
-        And(
-            latched_ssd_serial == pending_serial,
-            latched_frame_serial == pending_serial,
-            Not(matte_active),
-        ),
-    ),
-    Implies(
-        And(Not(ack_received), elapsed_ms < grace_ms),
-        And(
-            latched_ssd_serial == prior_serial,
-            latched_frame_serial == prior_serial,
-            Not(matte_active),
-        ),
-    ),
-    Implies(
-        And(Not(ack_received), elapsed_ms >= grace_ms),
-        And(
-            latched_ssd_serial == pending_serial,
-            latched_frame_serial == pending_serial,
-            matte_active,
-        ),
-    ),
+    latched_ssd_serial == If(advance, pending_serial, prior_serial),
+    latched_frame_serial == If(advance, pending_serial, prior_serial),
+    matte_active == And(Not(ack_received), elapsed_ms >= grace_ms),
 )
 
 claim = latched_ssd_serial == latched_frame_serial
 
 witness = And(
-    prior_serial == 1,
-    pending_serial == 2,
-    Not(ack_received),
-    elapsed_ms == 100,
-    matte_active,
-    latched_ssd_serial == 2,
-    latched_frame_serial == 2,
+    prior_serial == 1, pending_serial == 2, Not(ack_received), elapsed_ms == 100,
+    grace_ms == 100, matte_active, latched_ssd_serial == 2, latched_frame_serial == 2,
 )
 
-# Faulty rule: decorations latch the pending serial while content holds the prior serial.
-mutant = And(latched_ssd_serial == pending_serial, latched_frame_serial == prior_serial)
-
+# Faulty rule: latch decorations immediately before the client serial advances.
+mutant_domain = And(
+    prior_serial >= 1, pending_serial > prior_serial, elapsed_ms >= 0, grace_ms == 100,
+    latched_ssd_serial == pending_serial,
+    latched_frame_serial == If(advance, pending_serial, prior_serial),
+)
 
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

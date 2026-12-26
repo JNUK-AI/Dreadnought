@@ -26,6 +26,7 @@ _OP_DOCS: dict[str, str] = {
     "AckConfigure": "Acknowledge a pending surface resize serial.",
     "QueryOutputs": "Query connected display output descriptors.",
     "QuerySemanticTree": "Query authorised accessibility surface metadata.",
+    "AdoptWmSnapshot": "Transmit an atomic topology and surface snapshot to a replacement window manager.",
     "Shutdown": "Stop the display server loop cleanly.",
 }
 
@@ -187,19 +188,15 @@ def _bindings_header_top(spec: IdlSpec, enum_body: str) -> str:
 namespace dreadnought::proto {{
 
 /// @brief Magic tag identifying Dreadnought wire messages (`DRNT`).
-/// @satisfies REQ-DS-004-03
 inline constexpr uint32_t kDisplayWireMagic = 0x{spec.magic:X}U;
 
 /// @brief Wire protocol version encoded inside every message header.
-/// @satisfies REQ-DS-004-03
 inline constexpr uint32_t kDisplayProtocolVersion = {spec.version}U;
 
 /// @brief Fixed wire header size in bytes.
-/// @satisfies REQ-DS-004-03
 inline constexpr size_t kDisplayMessageHeaderBytes = {spec.header_bytes}U;
 
 /// @brief Maximum inline payload bytes permitted behind one header.
-/// @satisfies REQ-DS-004-03
 inline constexpr size_t kDisplayMaxInlineBytes = {spec.max_inline_bytes}U;
 
 /// @brief Control opcodes matching `models/sysml/abi/display_protocol.sysml`.
@@ -237,7 +234,6 @@ def _bindings_helpers(op_count: int, table_body: str) -> str:
 using EncodedHeader = std::array<uint8_t, kDisplayMessageHeaderBytes>;
 
 /// @brief Table of valid `DisplayOp` values generated from `idl/display.idl`.
-/// @satisfies REQ-DS-004-03
 inline constexpr std::array<uint64_t, {op_count}U> kKnownDisplayOps = {{
 {table_body}
 }};
@@ -261,26 +257,32 @@ inline constexpr std::array<uint64_t, {op_count}U> kKnownDisplayOps = {{
 def _bindings_endian_helpers() -> str:
     """Render little-endian 32-bit read and write helper functions."""
     return """
-/// @brief Write one 32-bit value in little-endian byte order.
+/// @brief Write one 32-bit value in little-endian byte order within bounds.
 /// @satisfies REQ-DS-004-03
 /// @param target Destination byte buffer.
 /// @param offset Starting byte index.
 /// @param value Source 32-bit unsigned value.
 constexpr void writeLe32(EncodedHeader& target, size_t offset, uint32_t value) noexcept
 {
+    if ((offset + 4U) > kDisplayMessageHeaderBytes) {
+        return;
+    }
     target[offset + 0U] = static_cast<uint8_t>(value & 0xFFU);
     target[offset + 1U] = static_cast<uint8_t>((value >> 8U) & 0xFFU);
     target[offset + 2U] = static_cast<uint8_t>((value >> 16U) & 0xFFU);
     target[offset + 3U] = static_cast<uint8_t>((value >> 24U) & 0xFFU);
 }
 
-/// @brief Read one 32-bit value from little-endian byte order.
+/// @brief Read one 32-bit value from little-endian byte order within bounds.
 /// @satisfies REQ-DS-004-03
 /// @param source Source byte buffer.
 /// @param offset Starting byte index.
-/// @return Decoded 32-bit unsigned value.
+/// @return Decoded 32-bit unsigned value, or zero when out of bounds.
 [[nodiscard]] constexpr uint32_t readLe32(const EncodedHeader& source, size_t offset) noexcept
 {
+    if ((offset + 4U) > kDisplayMessageHeaderBytes) {
+        return 0U;
+    }
     const uint32_t b0 = static_cast<uint32_t>(source[offset + 0U]);
     const uint32_t b1 = static_cast<uint32_t>(source[offset + 1U]) << 8U;
     const uint32_t b2 = static_cast<uint32_t>(source[offset + 2U]) << 16U;

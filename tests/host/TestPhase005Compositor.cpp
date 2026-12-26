@@ -73,6 +73,7 @@ using dreadnought::isolation::CapabilityDescriptor;
 using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::proto::OutputModeWire;
 using dreadnought::proto::PixelRect32;
@@ -273,6 +274,8 @@ TEST(Phase005Unit, VBlankSchedulerAndResizeLatchTransitions)
     ASSERT_EQ(acquireForComposite(leases, 1U, 1ULL), LeaseResult::Ok);
     ASSERT_EQ(scheduleFlip(sched, leases, FlipRequest { ready, bytes, FlipScheduleMode::VBlankSynchronised }),
         FlipScheduleStatus::Ok);
+    EXPECT_EQ(scheduleFlip(sched, leases, FlipRequest { ready, bytes, FlipScheduleMode::VBlankSynchronised }),
+        FlipScheduleStatus::InvalidBufferOrBackend);
     EXPECT_TRUE(sched.hasPendingFlip());
     ASSERT_EQ(onVBlankTick(sched, 2ULL, leases, driver), FlipScheduleStatus::Ok);
     EXPECT_EQ(sched.activeScanoutBufferId(), 1U);
@@ -299,6 +302,10 @@ TEST(Phase005Unit, VBlankSchedulerAndResizeLatchTransitions)
     EXPECT_FALSE(latch.acknowledgeClientResize(99ULL));
     ASSERT_TRUE(latch.cancelPendingProposal());
     EXPECT_FALSE(latch.hasPendingProposal());
+    ASSERT_TRUE(latch.proposeResize(ResizeProposal { 3ULL, 1024U, 768U, 20ULL }));
+    ASSERT_TRUE(latch.acknowledgeClientResize(3ULL));
+    EXPECT_FALSE(latch.cancelPendingProposal());
+    EXPECT_TRUE(latch.hasPendingProposal());
 }
 
 TEST(Phase005Unit, OutputTimelineAndMultiOutputClipperBounds)
@@ -412,8 +419,8 @@ TEST(Phase005Integration, MixedRefresh60HzAnd120HzIndependentFlips)
 TEST(Phase005Integration, SpanningSurfaceClippedWithPerOutputScaleAndCalibration)
 {
     CalibrationAuthority auth { kCalibratorBadge };
-    CapabilityDescriptor cap { 1U, 1ULL, kCalibratorBadge, kRightRead | kRightWrite | kRightManage,
-        ObjectKind::Calibrator };
+    const CapabilityDescriptor cap
+        = mintDescriptor(1U, 1ULL, kCalibratorBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Calibrator);
     CalibratorCredentials creds { kCalibratorBadge, cap };
     OutputCalibrationMap calMap { };
     ASSERT_TRUE(calMap.registerOutput(1U));
@@ -653,6 +660,13 @@ TEST(Phase005Security, BackbufferAliasingLiveScanoutFailsClosed)
             std::span<const PixelRect32>(tiles.data(), tiles.size()), &calSnap, 1ULL },
         out));
     EXPECT_EQ(shared[0], 0xDEADBEEFU);
+
+    BackbufferTarget midAlias { 1U, std::span<uint32_t>(shared.data(), shared.size()), shared.data() + 100U, 64U, 64U,
+        64U };
+    EXPECT_FALSE(compositeDirtyTiles(comp, midAlias,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(layers.data(), layers.size()),
+            std::span<const PixelRect32>(tiles.data(), tiles.size()), &calSnap, 1ULL },
+        out));
 }
 
 TEST(Phase005Fault, HungClientResizeExpiresAt100MsToMatteFallback)
@@ -691,6 +705,30 @@ TEST(Phase005Fault, BackendDeviceFaultAndMalformedClipInputsRecover)
     EXPECT_EQ(onVBlankTick(sched, 1ULL, leases, faulty), FlipScheduleStatus::BackendFault);
     EXPECT_EQ(leases.queryState(3U), LeaseState::ClientWritable);
     EXPECT_EQ(sched.committedFlips(), 0ULL);
+
+    std::vector<uint32_t> oobBack(64U * 64U, 0U);
+    std::vector<uint32_t> oobSrc(64U * 64U, 0x00112233U);
+    std::vector<SurfaceLayerView> oobLayers { SurfaceLayerView {
+        std::span<const uint32_t>(oobSrc.data(), oobSrc.size()), 64U, 64U, 64U, 0, 0, PixelEncodingKind::A8R8G8B8,
+        true } };
+    std::vector<PixelRect32> oobTiles { PixelRect32 { 32, 0, 64U, 64U } };
+    BackbufferTarget oobTarget { 1U, std::span<uint32_t>(oobBack.data(), oobBack.size()), nullptr, 64U, 64U, 64U };
+    BackbufferCompositor oobComp { };
+    CompositedFrame oobFrame { };
+    const CalibrationSnapshot oobCal { 1ULL, true, makeIdentityTable() };
+    EXPECT_FALSE(compositeDirtyTiles(oobComp, oobTarget,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(oobLayers.data(), oobLayers.size()),
+            std::span<const PixelRect32>(oobTiles.data(), oobTiles.size()), &oobCal, 1ULL },
+        oobFrame));
+
+    // Opaque layer with zero alpha byte must still render full alpha 0xFF.
+    std::vector<PixelRect32> okTiles { PixelRect32 { 0, 0, 64U, 64U } };
+    ASSERT_TRUE(compositeDirtyTiles(oobComp, oobTarget,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(oobLayers.data(), oobLayers.size()),
+            std::span<const PixelRect32>(okTiles.data(), okTiles.size()), &oobCal, 2ULL },
+        oobFrame));
+    EXPECT_EQ((oobBack[0] >> 24U) & 0xFFU, 0xFFU);
+    EXPECT_EQ(oobBack[0], 0xFF112233U);
 }
 
 } // namespace

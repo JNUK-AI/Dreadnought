@@ -1,6 +1,6 @@
-"""Disconnected monitor evacuation migrates surfaces cleanly onto an active surviving output."""
+"""Disconnected monitor evacuation migrates surfaces cleanly onto a surviving output."""
 
-from z3 import And, Bool, Implies, Int, Not, Solver, sat, unsat
+from z3 import And, Bool, If, Implies, Int, Not, Solver, sat, unsat
 
 removed_id = Int("removed_id")
 survivor_id = Int("survivor_id")
@@ -11,43 +11,40 @@ has_survivor = Bool("has_survivor")
 bounds_clamped = Bool("bounds_clamped")
 
 domain = And(
-    removed_id >= 1,
-    survivor_id >= 1,
-    survivor_id != removed_id,
-    Implies(
-        And(output_removed, has_survivor),
-        And(migrated_output == survivor_id, bounds_clamped, stranded_count == 0),
-    ),
+    removed_id >= 1, survivor_id >= 1, survivor_id != removed_id,
+    migrated_output == If(And(output_removed, has_survivor), survivor_id, 0),
+    stranded_count == If(migrated_output == removed_id, 1, 0),
+    Implies(And(output_removed, has_survivor), bounds_clamped),
 )
 
 claim = Implies(
     And(output_removed, has_survivor),
-    And(migrated_output == survivor_id, migrated_output != removed_id, bounds_clamped, stranded_count == 0),
+    And(migrated_output != removed_id, stranded_count == 0, bounds_clamped),
 )
 
 witness = And(
-    removed_id == 2,
-    survivor_id == 1,
-    migrated_output == 1,
-    stranded_count == 0,
-    output_removed,
-    has_survivor,
+    removed_id == 2, survivor_id == 1, migrated_output == 1, stranded_count == 0,
+    output_removed, has_survivor, bounds_clamped,
+)
+
+# Faulty rule: leave evacuated surfaces bound to the removed monitor identifier.
+mutant_domain = And(
+    removed_id >= 1, survivor_id >= 1, survivor_id != removed_id,
+    migrated_output == removed_id,
+    stranded_count == 1,
     bounds_clamped,
 )
 
-# Faulty rule: leave surfaces stranded on the disconnected output identifier.
-mutant = And(output_removed, has_survivor, migrated_output == removed_id)
-
-
 def main() -> None:
-    """Execute soundness, witness, and mutant checks under Z3."""
-    for name, expr, expected in (
-        ("counterexample", Not(claim), unsat),
-        ("witness", And(claim, witness), sat),
-        ("mutant", And(claim, Not(mutant)), sat),
+    """Execute soundness, witness, and relaxed mutant checks under Z3."""
+    for name, expr_list, expected in (
+        ("counterexample", [domain, Not(claim)], unsat),
+        ("witness", [domain, claim, witness], sat),
+        ("mutant", [mutant_domain, Not(claim)], sat),
     ):
         solver = Solver()
-        solver.add(domain, expr)
+        for expr in expr_list:
+            solver.add(expr)
         actual = solver.check()
         if actual != expected:
             raise RuntimeError(f"{name}: expected {expected}, got {actual}")

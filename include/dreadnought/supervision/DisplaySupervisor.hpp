@@ -58,6 +58,8 @@ enum class SupervisorDecision : uint8_t {
     DeniedInvalidRole = 4U,
     /// @brief Restart budget exhausted; slot transitioned to `Failed`.
     HaltedBudgetExhausted = 5U,
+    /// @brief Restart requested before the active backoff window elapsed.
+    DeniedBackoffActive = 6U,
 };
 
 /// @brief Restart decision bundle carrying attempt counter and backoff delay.
@@ -90,6 +92,8 @@ struct SupervisedSlotState {
     uint32_t totalRestarts { 0U };
     /// @brief Most recent scheduled backoff delay in milliseconds.
     uint64_t lastBackoffMs { 0ULL };
+    /// @brief Earliest monotonic timestamp in `ms` permitting the next restart.
+    uint64_t nextAllowedRestartMs { 0ULL };
 };
 
 /// @brief Badge-authenticated supervision adapter with bounded exponential backoff.
@@ -137,9 +141,10 @@ public:
     /// @param callerBadge Authenticated badge identifier of the caller.
     /// @param capability Capability descriptor authorising service management.
     /// @param role Target supervised service role (`6..8`).
+    /// @param nowMs Optional monotonic timestamp in `ms` enforcing backoff spacing.
     /// @return `RestartSchedule` describing acceptance, backoff delay, or denial.
-    [[nodiscard]] constexpr RestartSchedule requestRestart(
-        uint64_t callerBadge, const isolation::CapabilityDescriptor& capability, SupervisedRole role) noexcept
+    [[nodiscard]] constexpr RestartSchedule requestRestart(uint64_t callerBadge,
+        const isolation::CapabilityDescriptor& capability, SupervisedRole role, uint64_t nowMs = 0ULL) noexcept
     {
         RestartSchedule schedule { };
         schedule.role = role;
@@ -164,23 +169,55 @@ public:
             schedule.decision = SupervisorDecision::DeniedInvalidCapability;
             return schedule;
         }
-        return applyRestartBudget(m_slots[slotIdx], role);
+        return applyRestartBudget(m_slots[slotIdx], role, nowMs);
     }
 
-    /// @brief Reset consecutive crash count after a supervised service recovers cleanly.
+    /// @brief Reset consecutive crash count after a non-failed service recovers cleanly.
     /// @param callerBadge Authenticated supervisor badge identifier.
+    /// @param capability Capability descriptor authorising service management.
     /// @param role Target supervised service role (`6..8`).
     /// @return True when the slot returned to `Running` with zero consecutive attempts.
-    [[nodiscard]] constexpr bool markHealthyAfterRecovery(uint64_t callerBadge, SupervisedRole role) noexcept
+    [[nodiscard]] constexpr bool markHealthyAfterRecovery(
+        uint64_t callerBadge, const isolation::CapabilityDescriptor& capability, SupervisedRole role) noexcept
     {
         const size_t slotIdx = roleToIndex(role);
-        if ((!m_configured) || (slotIdx >= m_slots.size()) || (callerBadge != m_supervisorBadge)) {
+        if ((!m_configured) || (slotIdx >= m_slots.size()) || (callerBadge != m_supervisorBadge)
+            || (!isolation::validateDescriptor(capability, callerBadge, isolation::kRightManage))) {
             ++m_deniedCount;
             return false;
         }
-        m_slots[slotIdx].state               = ServiceLifecycleState::Running;
-        m_slots[slotIdx].consecutiveAttempts = 0U;
-        m_slots[slotIdx].lastBackoffMs       = 0ULL;
+        if (m_slots[slotIdx].state == ServiceLifecycleState::Failed) {
+            ++m_deniedCount;
+            return false;
+        }
+        m_slots[slotIdx].state                = ServiceLifecycleState::Running;
+        m_slots[slotIdx].consecutiveAttempts  = 0U;
+        m_slots[slotIdx].lastBackoffMs        = 0ULL;
+        m_slots[slotIdx].nextAllowedRestartMs = 0ULL;
+        return true;
+    }
+
+    /// @brief Explicitly reset a budget-exhausted `Failed` slot back to `Running`.
+    /// @param callerBadge Authenticated supervisor badge identifier.
+    /// @param capability Capability descriptor authorising service management.
+    /// @param role Target supervised service role (`6..8`).
+    /// @return True when a `Failed` slot was reset cleanly.
+    [[nodiscard]] constexpr bool resetFailedSlot(
+        uint64_t callerBadge, const isolation::CapabilityDescriptor& capability, SupervisedRole role) noexcept
+    {
+        const size_t slotIdx = roleToIndex(role);
+        if ((!m_configured) || (slotIdx >= m_slots.size()) || (callerBadge != m_supervisorBadge)
+            || (!isolation::validateDescriptor(capability, callerBadge, isolation::kRightManage))) {
+            ++m_deniedCount;
+            return false;
+        }
+        if (m_slots[slotIdx].state != ServiceLifecycleState::Failed) {
+            return false;
+        }
+        m_slots[slotIdx].state                = ServiceLifecycleState::Running;
+        m_slots[slotIdx].consecutiveAttempts  = 0U;
+        m_slots[slotIdx].lastBackoffMs        = 0ULL;
+        m_slots[slotIdx].nextAllowedRestartMs = 0ULL;
         return true;
     }
 
@@ -236,8 +273,10 @@ private:
     /// @brief Advance restart attempt count or halt the slot in `Failed`.
     /// @param slot Mutable target slot record.
     /// @param role Role corresponding to `slot`.
+    /// @param nowMs Optional monotonic timestamp in `ms` enforcing backoff spacing.
     /// @return Populated `RestartSchedule` result.
-    [[nodiscard]] constexpr RestartSchedule applyRestartBudget(SupervisedSlotState& slot, SupervisedRole role) noexcept
+    [[nodiscard]] constexpr RestartSchedule applyRestartBudget(
+        SupervisedSlotState& slot, SupervisedRole role, uint64_t nowMs) noexcept
     {
         if (slot.consecutiveAttempts >= kMaxRestartAttempts) {
             slot.state = ServiceLifecycleState::Failed;
@@ -250,12 +289,24 @@ private:
                 ServiceLifecycleState::Failed,
             };
         }
+        if ((nowMs > 0ULL) && (slot.state == ServiceLifecycleState::BackoffPending)
+            && (nowMs < slot.nextAllowedRestartMs)) {
+            ++m_deniedCount;
+            return RestartSchedule {
+                SupervisorDecision::DeniedBackoffActive,
+                role,
+                slot.consecutiveAttempts,
+                slot.nextAllowedRestartMs - nowMs,
+                slot.state,
+            };
+        }
         const uint64_t delayMs = computeBackoffMs(slot.consecutiveAttempts);
         ++slot.consecutiveAttempts;
         ++slot.totalRestarts;
         ++m_totalRestarts;
-        slot.lastBackoffMs = delayMs;
-        slot.state         = ServiceLifecycleState::BackoffPending;
+        slot.lastBackoffMs        = delayMs;
+        slot.nextAllowedRestartMs = nowMs + delayMs;
+        slot.state                = ServiceLifecycleState::BackoffPending;
         return RestartSchedule {
             SupervisorDecision::Scheduled,
             role,
@@ -284,12 +335,13 @@ private:
 /// @param callerBadge Authenticated badge identifier of the caller.
 /// @param capability Capability descriptor authorising service management.
 /// @param role Target supervised service role (`6..8`).
+/// @param nowMs Optional monotonic timestamp in `ms` enforcing backoff spacing.
 /// @return `RestartSchedule` describing acceptance, backoff delay, or denial.
 /// @satisfies REQ-DS-008-01
 [[nodiscard]] constexpr RestartSchedule requestSupervisedRestart(DisplaySupervisor& supervisor, uint64_t callerBadge,
-    const isolation::CapabilityDescriptor& capability, SupervisedRole role) noexcept
+    const isolation::CapabilityDescriptor& capability, SupervisedRole role, uint64_t nowMs = 0ULL) noexcept
 {
-    return supervisor.requestRestart(callerBadge, capability, role);
+    return supervisor.requestRestart(callerBadge, capability, role, nowMs);
 }
 
 } // namespace dreadnought::supervision

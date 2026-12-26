@@ -67,6 +67,9 @@ public:
                 return QuotaDecision::ClientTableFull;
             }
         }
+        if (quota < m_clients[idx].allocated) {
+            return QuotaDecision::ClientQuotaExceeded;
+        }
         m_clients[idx].quota = quota;
         return QuotaDecision::Granted;
     }
@@ -115,6 +118,9 @@ public:
         }
         m_clients[idx].allocated -= count;
         m_totalAllocated -= count;
+        if ((m_clients[idx].allocated == 0U) && (m_clients[idx].quota == kDefaultClientQuota)) {
+            m_clients[idx] = ClientQuotaRecord { };
+        }
         return QuotaDecision::Granted;
     }
 
@@ -152,6 +158,7 @@ public:
 
 private:
     /// @brief Internal accounting record for one tracked client badge.
+    /// @satisfies REQ-DS-003-06
     struct ClientQuotaRecord {
         /// @brief Authenticated client badge identifier.
         uint64_t badge { 0ULL };

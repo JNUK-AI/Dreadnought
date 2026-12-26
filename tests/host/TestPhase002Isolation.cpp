@@ -29,6 +29,7 @@ using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightSubmit;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::isolation::RawInputEvent;
 using dreadnought::isolation::ShortcutArbitrator;
@@ -48,7 +49,10 @@ constexpr uint64_t kWmBadge     = 303ULL;
 
 TEST(Phase002Unit, CapabilityAttenuationAndValidation)
 {
-    const CapabilityDescriptor root { 0U, 1ULL, kClientA, kAllRightsMask, ObjectKind::Surface };
+    const CapabilityDescriptor root = mintDescriptor(0U, 1ULL, kClientA, kAllRightsMask, ObjectKind::Surface);
+    CapabilityDescriptor forgedTag  = root;
+    forgedTag.authTag               = 0ULL;
+    EXPECT_FALSE(validateDescriptor(forgedTag, kClientA, kRightRead));
     EXPECT_TRUE(validateDescriptor(root, kClientA, kRightRead | kRightSubmit));
     EXPECT_FALSE(validateDescriptor(root, kClientB, kRightRead));
     EXPECT_FALSE(validateDescriptor(root, kClientA, 0U));
@@ -151,7 +155,7 @@ TEST(Phase002Security, SurfaceConfidentialityBlocksCrossClientAccess)
 
     CapabilityDescriptor forged = descA;
     forged.ownerBadge           = kClientB;
-    EXPECT_EQ(registry.authoriseAccess(forged, kClientB, kRightRead, surfId), AccessResult::DeniedCrossClient);
+    EXPECT_EQ(registry.authoriseAccess(forged, kClientB, kRightRead, surfId), AccessResult::InsufficientRights);
 
     EXPECT_EQ(registry.authoriseAccess(descA, kClientA, kRightManage, surfId), AccessResult::InsufficientRights);
     EXPECT_EQ(registry.destroySurface(descA, kClientA), AccessResult::InsufficientRights);
@@ -207,6 +211,10 @@ TEST(Phase002Security, ShortcutPrivacyAndUnprivilegedBrokerRejection)
     EXPECT_EQ(hit.activation.shortcutId, 3U);
     EXPECT_FALSE(hit.rawDelivered);
     EXPECT_EQ(hit.rawDelivery.targetSurfaceId, 0U);
+    const RawInputEvent shortcutUp { InputEventKind::KeyUp, 40U, 10, 20 };
+    const DispatchOutcome hitUp = dispatcher.dispatchInput(registry, router, shortcutUp, 2U);
+    EXPECT_FALSE(hitUp.rawDelivered);
+    EXPECT_EQ(router.pressedKeyCount(), 0U);
 
     const RawInputEvent normalKey { InputEventKind::KeyDown, 41U, 10, 20 };
     const DispatchOutcome miss = dispatcher.dispatchInput(registry, router, normalKey, 2U);
@@ -295,6 +303,17 @@ TEST(Phase002Fault, CapacityExhaustionAndKeyOverflowRecoverCleanly)
     EXPECT_EQ(cleared.count, kMaxPressedKeys);
     EXPECT_EQ(keys.pressedCount(), 0U);
     EXPECT_EQ(keys.focusedSurfaceId(), 0U);
+
+    InputFocusRouter router { };
+    EXPECT_EQ(router.setFocusedSurface(1U).count, 0U);
+    for (uint32_t k = 1U; k <= kMaxPressedKeys; ++k) {
+        EXPECT_TRUE(router.routeRawEvent(RawInputEvent { InputEventKind::KeyDown, k, 0, 0 }).delivered);
+    }
+    const FocusDelivery overflowKey = router.routeRawEvent(RawInputEvent { InputEventKind::KeyDown, 99U, 0, 0 });
+    EXPECT_FALSE(overflowKey.keyStateAccepted);
+    EXPECT_FALSE(overflowKey.delivered);
+    EXPECT_EQ(router.setFocusedSurface(1U).count, 0U);
+    EXPECT_EQ(router.pressedKeyCount(), kMaxPressedKeys);
 }
 
 } // namespace

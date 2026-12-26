@@ -232,8 +232,8 @@ private:
     /// @return True when subset attenuation passes and escalation fails.
     [[nodiscard]] static bool checkIsolationCaps() noexcept
     {
-        const isolation::CapabilityDescriptor parent { 0U, 1ULL, 42ULL, isolation::kRightRead | isolation::kRightWrite,
-            isolation::ObjectKind::Surface };
+        const isolation::CapabilityDescriptor parent = isolation::mintDescriptor(
+            0U, 1ULL, 42ULL, isolation::kRightRead | isolation::kRightWrite, isolation::ObjectKind::Surface);
         isolation::CapabilityDescriptor child { };
         return isolation::attenuateRights(parent, isolation::kRightRead, child)
             && (!isolation::attenuateRights(parent, isolation::kRightManage, child));
@@ -279,10 +279,12 @@ private:
     [[nodiscard]] static bool checkWmExclusive() noexcept
     {
         wm::WmSessionAuthority auth { 77ULL };
-        const isolation::CapabilityDescriptor wmCap { 0U, 1ULL, 77ULL,
-            isolation::kRightRead | isolation::kRightWrite | isolation::kRightManage, isolation::ObjectKind::Output };
-        const isolation::CapabilityDescriptor rivalCap { 1U, 2ULL, 88ULL,
-            isolation::kRightRead | isolation::kRightWrite | isolation::kRightManage, isolation::ObjectKind::Output };
+        const isolation::CapabilityDescriptor wmCap    = isolation::mintDescriptor(0U, 1ULL, 77ULL,
+            isolation::kRightRead | isolation::kRightWrite | isolation::kRightManage,
+            isolation::ObjectKind::WindowManager);
+        const isolation::CapabilityDescriptor rivalCap = isolation::mintDescriptor(1U, 2ULL, 88ULL,
+            isolation::kRightRead | isolation::kRightWrite | isolation::kRightManage,
+            isolation::ObjectKind::WindowManager);
         return (wm::attachWmSession(auth, 77ULL, wmCap) == wm::WmAttachResult::Ok)
             && (wm::attachWmSession(auth, 88ULL, rivalCap) == wm::WmAttachResult::DeniedBadgeMismatch);
     }

@@ -76,14 +76,22 @@ int main()
     input.frameSequence = 0ULL;
     assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
 
-    input.frameSequence = 1ULL;
-    assert(compositeDirtyTiles(compositor, goodTarget, input, outFrame));
-    assert(outFrame.offscreenStaged);
-    assert(outFrame.calibratedBeforeScanout);
-    assert(outFrame.readyForVBlankFlip);
-    assert(outFrame.tilesProcessed == 1U);
-    assert(scanout[0] == 0xFFAA5500U);
-    assert(backbuffer[0] == 0xFF000000U);
+    const uint32_t symTileX = __VERIFIER_nondet_uint() % 4U;
+    const uint32_t symTileY = __VERIFIER_nondet_uint() % 4U;
+    tiles[0]                = PixelRect32 { static_cast<int32_t>(symTileX), static_cast<int32_t>(symTileY), 1U, 1U };
+    input.frameSequence     = 1ULL;
+    const bool ok           = compositeDirtyTiles(compositor, goodTarget, input, outFrame);
+    if ((symTileX == 0U) && (symTileY == 0U)) {
+        assert(ok);
+        assert(outFrame.offscreenStaged);
+        assert(outFrame.calibratedBeforeScanout);
+        assert(outFrame.readyForVBlankFlip);
+        assert(outFrame.tilesProcessed == 1U);
+        assert(scanout[0] == 0xFFAA5500U);
+    } else {
+        assert(!ok);
+        assert(scanout[0] == 0xFFAA5500U);
+    }
 
 #ifdef DREADNOUGHT_BMC_VACUITY_PROBE
     __ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");

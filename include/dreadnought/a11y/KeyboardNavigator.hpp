@@ -58,6 +58,8 @@ struct NavSurfaceSlot {
     uint32_t surfaceId { 0U };
     /// @brief Output identifier presenting this surface.
     uint32_t outputId { 0U };
+    /// @brief Workspace identifier owning this surface.
+    wm::WorkspaceId workspaceId { 1U };
     /// @brief Current logical bounds of this surface.
     proto::PixelRect32 bounds { };
     /// @brief True when this slot holds an active navigable surface.
@@ -95,8 +97,8 @@ public:
         if ((output.width < kMinKeyboardExtentPx) || (output.height < kMinKeyboardExtentPx)) {
             return current;
         }
-        const uint32_t w   = (current.width <= output.width) ? current.width : output.width;
-        const uint32_t h   = (current.height <= output.height) ? current.height : output.height;
+        const uint32_t w   = clampU32(current.width, kMinKeyboardExtentPx, output.width);
+        const uint32_t h   = clampU32(current.height, kMinKeyboardExtentPx, output.height);
         const int64_t minX = static_cast<int64_t>(output.x);
         const int64_t minY = static_cast<int64_t>(output.y);
         const int64_t maxX = minX + static_cast<int64_t>(output.width - w);
@@ -147,24 +149,26 @@ public:
     /// @param surfaceId Non-zero surface identifier.
     /// @param outputId Non-zero monitor identifier presenting this surface.
     /// @param bounds Initial non-empty logical bounds.
+    /// @param workspaceId Optional workspace identifier inside `[1, 16]`.
     /// @return True when stored within `kMaxNavigableSurfaces`.
-    [[nodiscard]] constexpr bool bindSurface(
-        uint32_t surfaceId, uint32_t outputId, const proto::PixelRect32& bounds) noexcept
+    [[nodiscard]] constexpr bool bindSurface(uint32_t surfaceId, uint32_t outputId, const proto::PixelRect32& bounds,
+        wm::WorkspaceId workspaceId = 1U) noexcept
     {
-        if ((surfaceId == 0U) || (outputId == 0U) || (bounds.width < kMinKeyboardExtentPx)
-            || (bounds.height < kMinKeyboardExtentPx)) {
+        if ((surfaceId == 0U) || (outputId == 0U) || (workspaceId == 0U) || (workspaceId > wm::kMaxWorkspacesPerMonitor)
+            || (bounds.width < kMinKeyboardExtentPx) || (bounds.height < kMinKeyboardExtentPx)) {
             return false;
         }
         const size_t existing = findIndex(surfaceId);
         if (existing < m_count) {
-            m_surfaces[existing].outputId = outputId;
-            m_surfaces[existing].bounds   = bounds;
+            m_surfaces[existing].outputId    = outputId;
+            m_surfaces[existing].workspaceId = workspaceId;
+            m_surfaces[existing].bounds      = bounds;
             return true;
         }
         if (m_count >= kMaxNavigableSurfaces) {
             return false;
         }
-        m_surfaces[m_count] = NavSurfaceSlot { surfaceId, outputId, bounds, true };
+        m_surfaces[m_count] = NavSurfaceSlot { surfaceId, outputId, workspaceId, bounds, true };
         ++m_count;
         return true;
     }
@@ -206,9 +210,12 @@ public:
             return result;
         }
         if ((command.action == NavActionKind::FocusNext) || (command.action == NavActionKind::FocusPrev)) {
-            return handleFocusCycle(command.action, focusRouter);
+            return handleFocusCycle(command, focusRouter, workspaces);
         }
-        return handleGeometryAction(command, focusRouter);
+        if ((command.action == NavActionKind::MoveSurface) || (command.action == NavActionKind::ResizeSurface)) {
+            return handleGeometryAction(command, focusRouter);
+        }
+        return result;
     }
 
     /// @brief Query active logical bounds for `surfaceId`.
@@ -270,26 +277,71 @@ private:
         return m_count;
     }
 
-    /// @brief Cycle keyboard focus forward or backward across bound surfaces.
-    /// @param action `FocusNext` or `FocusPrev` selection.
+    /// @brief Clamp one unsigned `32`-bit integer inside `[minVal, maxVal]`.
+    /// @param value Candidate integer value.
+    /// @param minVal Inclusive lower bound.
+    /// @param maxVal Inclusive upper bound.
+    /// @return Clamped integer inside `[minVal, maxVal]`.
+    [[nodiscard]] static constexpr uint32_t clampU32(uint32_t value, uint32_t minVal, uint32_t maxVal) noexcept
+    {
+        if (value < minVal) {
+            return minVal;
+        }
+        if (value > maxVal) {
+            return maxVal;
+        }
+        return value;
+    }
+
+    /// @brief Return true when `slot` matches the optional monitor and workspace filter.
+    /// @param slot Candidate surface slot.
+    /// @param outputFilter Non-zero monitor filter, or zero to match all monitors.
+    /// @param activeWorkspace Active workspace on `outputFilter`.
+    /// @return True when `slot` participates in focus cycling.
+    [[nodiscard]] static constexpr bool matchesFilter(
+        const NavSurfaceSlot& slot, uint32_t outputFilter, wm::WorkspaceId activeWorkspace) noexcept
+    {
+        if (outputFilter == 0U) {
+            return true;
+        }
+        return (slot.outputId == outputFilter) && (slot.workspaceId == activeWorkspace);
+    }
+
+    /// @brief Cycle keyboard focus forward or backward across eligible surfaces.
+    /// @param command Navigation command carrying action and optional monitor filter.
     /// @param focusRouter Exclusive raw input focus router.
+    /// @param workspaces Per-monitor active workspace router.
     /// @return Result reporting updated focus and released key count.
-    [[nodiscard]] constexpr NavResult handleFocusCycle(
-        NavActionKind action, isolation::InputFocusRouter& focusRouter) noexcept
+    [[nodiscard]] constexpr NavResult handleFocusCycle(const NavCommand& command,
+        isolation::InputFocusRouter& focusRouter, const wm::MonitorWorkspaceMap& workspaces) noexcept
     {
         NavResult result { };
-        if (m_count == 0U) {
+        const wm::WorkspaceId activeWs
+            = (command.targetOutputId != 0U) ? workspaces.activeWorkspaceFor(command.targetOutputId) : 0U;
+        std::array<size_t, kMaxNavigableSurfaces> eligible { };
+        size_t eligibleCount = 0U;
+        for (size_t i = 0U; i < m_count; ++i) {
+            if (matchesFilter(m_surfaces[i], command.targetOutputId, activeWs)) {
+                eligible[eligibleCount] = i;
+                ++eligibleCount;
+            }
+        }
+        if (eligibleCount == 0U) {
             return result;
         }
         const uint32_t current = focusRouter.focusedSurface();
-        const size_t curIdx    = findIndex(current);
-        size_t nextIdx         = 0U;
-        if (curIdx < m_count) {
-            nextIdx = (action == NavActionKind::FocusNext) ? ((curIdx + 1U) % m_count)
-                                                           : ((curIdx + m_count - 1U) % m_count);
-        } else {
-            nextIdx = (action == NavActionKind::FocusNext) ? 0U : (m_count - 1U);
+        size_t curPos          = eligibleCount;
+        for (size_t pos = 0U; pos < eligibleCount; ++pos) {
+            if (m_surfaces[eligible[pos]].surfaceId == current) {
+                curPos = pos;
+                break;
+            }
         }
+        const size_t nextPos                      = (curPos < eligibleCount)
+            ? ((command.action == NavActionKind::FocusNext) ? ((curPos + 1U) % eligibleCount)
+                                                            : ((curPos + eligibleCount - 1U) % eligibleCount))
+            : ((command.action == NavActionKind::FocusNext) ? 0U : (eligibleCount - 1U));
+        const size_t nextIdx                      = eligible[nextPos];
         const uint32_t nextId                     = m_surfaces[nextIdx].surfaceId;
         const isolation::KeyReleaseBatch released = focusRouter.setFocusedSurface(nextId);
         result.accepted                           = true;

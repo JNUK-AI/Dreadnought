@@ -66,6 +66,7 @@ using dreadnought::isolation::InputFocusRouter;
 using dreadnought::isolation::kRightManage;
 using dreadnought::isolation::kRightRead;
 using dreadnought::isolation::kRightWrite;
+using dreadnought::isolation::mintDescriptor;
 using dreadnought::isolation::ObjectKind;
 using dreadnought::isolation::RawInputEvent;
 using dreadnought::proto::PixelRect32;
@@ -116,7 +117,7 @@ constexpr uint64_t kRogueBadge      = 0x00BADBADULL;
 constexpr CapabilityDescriptor makeCap(
     uint32_t slot, uint64_t gen, uint64_t owner, uint32_t rights, ObjectKind kind = ObjectKind::Surface) noexcept
 {
-    return CapabilityDescriptor { slot, gen, owner, rights, kind };
+    return mintDescriptor(slot, gen, owner, rights, kind);
 }
 
 class CountingBackend final : public ScanoutBackend {
@@ -156,7 +157,7 @@ TEST(Phase007Unit, DisplaySupervisorBadgeAuthSlotsAndExponentialBackoff)
         SupervisorDecision::DeniedUnconfigured);
     SupervisedSlotState emptySlot { };
     EXPECT_FALSE(unconfigured.inspectSlot(SupervisedRole::Display, emptySlot));
-    EXPECT_FALSE(unconfigured.markHealthyAfterRecovery(kSupervisorBadge, SupervisedRole::Display));
+    EXPECT_FALSE(unconfigured.markHealthyAfterRecovery(kSupervisorBadge, supCap, SupervisedRole::Display));
 
     DisplaySupervisor dupBadges { kSupervisorBadge, kDisplayBadge, kDisplayBadge, kCalBadge };
     EXPECT_FALSE(dupBadges.inspectSlot(SupervisedRole::Display, emptySlot));
@@ -186,8 +187,8 @@ TEST(Phase007Unit, DisplaySupervisorBadgeAuthSlotsAndExponentialBackoff)
     EXPECT_EQ(slot.lastBackoffMs, 100ULL);
     EXPECT_EQ(supervisor.totalRestarts(), 1U);
 
-    EXPECT_FALSE(supervisor.markHealthyAfterRecovery(kRogueBadge, SupervisedRole::Display));
-    EXPECT_TRUE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, SupervisedRole::Display));
+    EXPECT_FALSE(supervisor.markHealthyAfterRecovery(kRogueBadge, supCap, SupervisedRole::Display));
+    EXPECT_TRUE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, supCap, SupervisedRole::Display));
     ASSERT_TRUE(supervisor.inspectSlot(SupervisedRole::Display, slot));
     EXPECT_EQ(slot.state, ServiceLifecycleState::Running);
     EXPECT_EQ(slot.consecutiveAttempts, 0U);
@@ -212,6 +213,8 @@ TEST(Phase007Unit, SessionSurvivalTablePreservesClientCapabilitiesAndGeometry)
         SurvivingSurfaceRecord { 10U, capA, 4U, 2U, PixelRect32 { 12, 22, 800U, 600U }, 4ULL, 1U, 2U, false, true }));
     ASSERT_TRUE(table.recordClientSurface(
         SurvivingSurfaceRecord { 11U, capB, 5U, 1U, PixelRect32 { 100, 50, 640U, 480U }, 2ULL, 1U, 1U, false, true }));
+    EXPECT_FALSE(table.recordClientSurface(
+        SurvivingSurfaceRecord { 10U, capB, 4U, 2U, PixelRect32 { 12, 22, 800U, 600U }, 5ULL, 1U, 2U, false, true }));
     EXPECT_EQ(table.activeCount(), 2U);
 
     EXPECT_FALSE(table.updateLatchedGeometry(0U, 5ULL, PixelRect32 { 0, 0, 100U, 100U }, 1U));
@@ -220,7 +223,7 @@ TEST(Phase007Unit, SessionSurvivalTablePreservesClientCapabilitiesAndGeometry)
 
     WmSessionAuthority wmAuth { kWmBadge };
     ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                  makeCap(2U, 5ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+                  makeCap(2U, 5ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
         WmAttachResult::Ok);
     const WmDisconnectSummary summary = preserveOnWmDisconnect(table, wmAuth);
     EXPECT_TRUE(summary.wmDetachedCleanly);
@@ -300,7 +303,7 @@ TEST(Phase007Unit, WmSnapshotHandshakeAtomicSealAndAdoption)
 
     WmSessionAuthority authority { kWmBadge };
     const CapabilityDescriptor wmCap
-        = makeCap(2U, 3ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output);
+        = makeCap(2U, 3ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager);
     ASSERT_EQ(attachWmSession(authority, kWmBadge, wmCap), WmAttachResult::Ok);
 
     WmSnapshotHandshake handshake { };
@@ -370,7 +373,7 @@ TEST(Phase007Integration, HotSwapReplacementWmAdoptsLiveSurfacesWithZeroStaleSer
 {
     WmSessionAuthority wmAuth { kWmBadge };
     ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                  makeCap(1U, 1ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+                  makeCap(1U, 1ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
         WmAttachResult::Ok);
 
     OutputLayoutGraph layout { };
@@ -409,14 +412,14 @@ TEST(Phase007Integration, HotSwapReplacementWmAdoptsLiveSurfacesWithZeroStaleSer
     EXPECT_EQ(restart.backoffDelayMs, 100ULL);
 
     ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                  makeCap(1U, 2ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+                  makeCap(1U, 2ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
         WmAttachResult::Ok);
     WmSnapshotHandshake handshake { };
     SessionSnapshot snap { };
     ASSERT_TRUE(beginSnapshot(handshake, wmAuth, SnapshotAuthContext { kWmBadge, 2ULL, focusRouter.focusedSurface() },
         SnapshotWorldView { &layout, &survival }, snap));
     ASSERT_TRUE(commitAdoption(handshake, wmAuth, kWmBadge, 2ULL, snap.snapshotVersion));
-    EXPECT_TRUE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, SupervisedRole::WindowManager));
+    EXPECT_TRUE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, supCap, SupervisedRole::WindowManager));
 
     LatchedFrameGeometry geom { };
     ASSERT_TRUE(negotiator.evaluateSurfaceLatch(101U, 500ULL, geom));
@@ -485,8 +488,9 @@ TEST(Phase007System, SixtyHertzTearFreeClientFramesSurviveRepeatedWmCrashes)
 
     for (uint64_t tick = 1ULL; tick <= 6ULL; ++tick) {
         if ((tick == 2ULL) || (tick == 4ULL)) {
-            ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                          makeCap(1U, tick, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+            ASSERT_EQ(
+                attachWmSession(wmAuth, kWmBadge,
+                    makeCap(1U, tick, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
                 WmAttachResult::Ok);
             const WmDisconnectSummary disc = preserveOnWmDisconnect(survival, wmAuth);
             EXPECT_TRUE(disc.wmDetachedCleanly);
@@ -541,7 +545,7 @@ TEST(Phase007System, MultiOutputTopologyAndCalibratedTablesSurviveServiceChurn)
 
     WmSessionAuthority wmAuth { kWmBadge };
     ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                  makeCap(2U, 9ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+                  makeCap(2U, 9ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
         WmAttachResult::Ok);
     WmSnapshotHandshake handshake { };
     SessionSnapshot snap { };
@@ -578,7 +582,7 @@ TEST(Phase007Security, UnauthenticatedSnapshotAndStaleSessionAdoptionFailClosed)
     SessionSurvivalTable survival { };
     WmSessionAuthority wmAuth { kWmBadge };
     ASSERT_EQ(attachWmSession(wmAuth, kWmBadge,
-                  makeCap(1U, 4ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::Output)),
+                  makeCap(1U, 4ULL, kWmBadge, kRightRead | kRightWrite | kRightManage, ObjectKind::WindowManager)),
         WmAttachResult::Ok);
 
     WmSnapshotHandshake handshake { };
@@ -613,6 +617,14 @@ TEST(Phase007Fault, CrashLoopExhaustsBackoffBudgetAndHaltsInFailedState)
     EXPECT_EQ(exhausted.nextState, ServiceLifecycleState::Failed);
     EXPECT_EQ(exhausted.backoffDelayMs, 0ULL);
     EXPECT_EQ(supervisor.haltedCount(), 1U);
+    EXPECT_FALSE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, supCap, SupervisedRole::WindowManager));
+    EXPECT_TRUE(supervisor.resetFailedSlot(kSupervisorBadge, supCap, SupervisedRole::WindowManager));
+    const RestartSchedule timed
+        = requestSupervisedRestart(supervisor, kSupervisorBadge, supCap, SupervisedRole::WindowManager, 1000ULL);
+    EXPECT_EQ(timed.decision, SupervisorDecision::Scheduled);
+    EXPECT_EQ(
+        requestSupervisedRestart(supervisor, kSupervisorBadge, supCap, SupervisedRole::WindowManager, 1050ULL).decision,
+        SupervisorDecision::DeniedBackoffActive);
 }
 
 TEST(Phase007Fault, ZeroSurvivingSurfacesAndCapacityBoundariesRecoverCleanly)

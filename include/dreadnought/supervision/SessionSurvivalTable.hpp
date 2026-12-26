@@ -66,6 +66,9 @@ public:
         }
         for (size_t i = 0U; i < m_count; ++i) {
             if (m_records[i].surfaceId == record.surfaceId) {
+                if (m_records[i].capability.ownerBadge != record.capability.ownerBadge) {
+                    return false;
+                }
                 m_records[i]        = record;
                 m_records[i].active = true;
                 return true;
@@ -133,7 +136,9 @@ public:
     [[nodiscard]] constexpr WmDisconnectSummary preserveOnWmDisconnect(wm::WmSessionAuthority& authority) noexcept
     {
         const bool detached = authority.forceDisconnectOnExit();
-        ++m_disconnectEpoch;
+        if (detached) {
+            ++m_disconnectEpoch;
+        }
         for (size_t i = 0U; i < m_count; ++i) {
             m_records[i].survivedWmExit = true;
         }

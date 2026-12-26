@@ -18,6 +18,7 @@ package DreadnoughtAbiProtocol {
         attribute AckConfigure : Integer = 1548; // 0x60c
         attribute QueryOutputs : Integer = 1549; // 0x60d
         attribute QuerySemanticTree : Integer = 1550; // 0x60e
+        attribute AdoptWmSnapshot : Integer = 1551; // 0x60f
         attribute Shutdown : Integer = 1791; // 0x6ff
     }
 

@@ -80,11 +80,12 @@ public:
             return false;
         }
         const uint64_t period = kNanosecondsPerSecond / static_cast<uint64_t>(config.refreshHz);
+        const uint64_t nextNs = (initialTimeNs > (UINT64_MAX - period)) ? UINT64_MAX : (initialTimeNs + period);
         m_outputs[freeSlot]   = OutputClockState {
             config.outputId,
             config.refreshHz,
             period,
-            initialTimeNs + period,
+            nextNs,
             0ULL,
             { config.backbufferIdA, config.backbufferIdB },
             0U,
@@ -122,13 +123,13 @@ public:
         }
         OutputClockState& state = m_outputs[idx];
         if (nowNs >= state.nextVBlankNs) {
-            const uint64_t delta = nowNs - state.nextVBlankNs;
-            const uint64_t ticks = (delta / state.periodNs) + 1ULL;
+            const uint64_t delta   = nowNs - state.nextVBlankNs;
+            const uint64_t ticks   = (delta / state.periodNs) + 1ULL;
+            const uint64_t maxStep = (UINT64_MAX - state.nextVBlankNs) / state.periodNs;
             state.vblankSequence += ticks;
-            state.nextVBlankNs += ticks * state.periodNs;
-            state.activeSlot
-                = static_cast<uint8_t>((static_cast<uint32_t>(state.activeSlot) + static_cast<uint32_t>(ticks)) & 1U);
-            outFired = true;
+            state.nextVBlankNs = (ticks > maxStep) ? UINT64_MAX : (state.nextVBlankNs + (ticks * state.periodNs));
+            state.activeSlot   = static_cast<uint8_t>((state.activeSlot == 0U) ? 1U : 0U);
+            outFired           = true;
         }
         return true;
     }

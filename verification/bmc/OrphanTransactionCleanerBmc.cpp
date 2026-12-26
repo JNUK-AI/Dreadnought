@@ -35,12 +35,16 @@ int main()
     assert(negotiator.registerSurface(11U, 640U, 480U));
     assert(negotiator.registerSurface(22U, 800U, 600U));
     assert(negotiator.issueConfigure(dreadnought::wm::ConfigureProposal { 11U, 2ULL, 1024U, 768U, 10ULL }));
+    assert(negotiator.issueConfigure(dreadnought::wm::ConfigureProposal { 22U, 3ULL, 900U, 700U, 10ULL }));
+    assert(negotiator.receiveAckConfigure(dreadnought::wm::AckConfigureEvent { 22U, 3ULL, 900U, 700U }));
 
     dreadnought::supervision::SessionSurvivalTable survival { };
-    const dreadnought::isolation::CapabilityDescriptor cap11 { 0U, 1ULL, 100ULL, dreadnought::isolation::kRightRead,
-        dreadnought::isolation::ObjectKind::Surface };
-    const dreadnought::isolation::CapabilityDescriptor cap22 { 1U, 2ULL, 101ULL, dreadnought::isolation::kRightRead,
-        dreadnought::isolation::ObjectKind::Surface };
+    const dreadnought::isolation::CapabilityDescriptor cap11
+        = dreadnought::isolation::mintDescriptor(0U, 1ULL, 100ULL, dreadnought::isolation::kRightRead,
+            dreadnought::isolation::ObjectKind::Surface);
+    const dreadnought::isolation::CapabilityDescriptor cap22
+        = dreadnought::isolation::mintDescriptor(1U, 2ULL, 101ULL, dreadnought::isolation::kRightRead,
+            dreadnought::isolation::ObjectKind::Surface);
     assert(survival.recordClientSurface(dreadnought::supervision::SurvivingSurfaceRecord {
         11U, cap11, 1U, 1U, dreadnought::proto::PixelRect32 { 0, 0, 640U, 480U }, 1ULL, 1U, 1U, false, true }));
     assert(survival.recordClientSurface(dreadnought::supervision::SurvivingSurfaceRecord {
@@ -63,6 +67,8 @@ int main()
     dreadnought::compositor::LatchedFrameGeometry geom { };
     assert(negotiator.evaluateSurfaceLatch(11U, 200ULL, geom));
     assert((geom.widthPx == 640U) && (geom.heightPx == 480U));
+    assert(negotiator.evaluateSurfaceLatch(22U, 15ULL, geom));
+    assert((geom.widthPx == 900U) && (geom.heightPx == 700U));
 
 #ifdef DREADNOUGHT_BMC_VACUITY_PROBE
     __ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");

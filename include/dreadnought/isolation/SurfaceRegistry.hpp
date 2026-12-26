@@ -66,13 +66,8 @@ public:
             return AccessResult::CapacityExhausted;
         }
         ++m_nextGeneration;
-        const CapabilityDescriptor root {
-            static_cast<uint32_t>(freeIdx),
-            m_nextGeneration,
-            ownerBadge,
-            rights,
-            ObjectKind::Surface,
-        };
+        const CapabilityDescriptor root
+            = mintDescriptor(static_cast<uint32_t>(freeIdx), m_nextGeneration, ownerBadge, rights, ObjectKind::Surface);
         m_entries[freeIdx] = SurfaceEntry { root, true };
         ++m_activeCount;
         outDescriptor = root;
@@ -94,6 +89,12 @@ public:
         if ((descriptor.generation == 0ULL) || (descriptor.ownerBadge == 0ULL)) {
             return AccessResult::InvalidDescriptor;
         }
+        if (callerBadge != descriptor.ownerBadge) {
+            return AccessResult::DeniedCrossClient;
+        }
+        if (!validateDescriptor(descriptor, callerBadge, requiredRights)) {
+            return AccessResult::InsufficientRights;
+        }
         const SurfaceEntry& entry = m_entries[descriptor.slotIndex];
         if (!entry.active) {
             return AccessResult::UnknownSurface;
@@ -101,11 +102,8 @@ public:
         if (descriptor.generation != entry.descriptor.generation) {
             return AccessResult::InvalidDescriptor;
         }
-        if ((callerBadge != entry.descriptor.ownerBadge) || (descriptor.ownerBadge != entry.descriptor.ownerBadge)) {
+        if (callerBadge != entry.descriptor.ownerBadge) {
             return AccessResult::DeniedCrossClient;
-        }
-        if (!validateDescriptor(descriptor, callerBadge, requiredRights)) {
-            return AccessResult::InsufficientRights;
         }
         if ((entry.descriptor.rights & requiredRights) != requiredRights) {
             return AccessResult::InsufficientRights;

@@ -182,25 +182,29 @@ private:
     {
         const uint32_t width  = (surface.width <= outputBounds.width) ? surface.width : outputBounds.width;
         const uint32_t height = (surface.height <= outputBounds.height) ? surface.height : outputBounds.height;
-        const int32_t maxX    = outputBounds.x + static_cast<int32_t>(outputBounds.width - width);
-        const int32_t maxY    = outputBounds.y + static_cast<int32_t>(outputBounds.height - height);
-        int32_t clampedX      = surface.x;
-        int32_t clampedY      = surface.y;
-        if (clampedX < outputBounds.x) {
-            clampedX = outputBounds.x;
+        const int64_t minX    = static_cast<int64_t>(outputBounds.x);
+        const int64_t minY    = static_cast<int64_t>(outputBounds.y);
+        const int64_t maxX    = minX + static_cast<int64_t>(outputBounds.width - width);
+        const int64_t maxY    = minY + static_cast<int64_t>(outputBounds.height - height);
+        const int64_t rawX    = static_cast<int64_t>(surface.x);
+        const int64_t rawY    = static_cast<int64_t>(surface.y);
+        int64_t clampedX      = rawX;
+        int64_t clampedY      = rawY;
+        if (clampedX < minX) {
+            clampedX = minX;
         } else if (clampedX > maxX) {
             clampedX = maxX;
         } else {
             static_cast<void>(clampedX);
         }
-        if (clampedY < outputBounds.y) {
-            clampedY = outputBounds.y;
+        if (clampedY < minY) {
+            clampedY = minY;
         } else if (clampedY > maxY) {
             clampedY = maxY;
         } else {
             static_cast<void>(clampedY);
         }
-        return proto::PixelRect32 { clampedX, clampedY, width, height };
+        return proto::PixelRect32 { static_cast<int32_t>(clampedX), static_cast<int32_t>(clampedY), width, height };
     }
 
     /// @brief Fixed array storing tracked surface placements.

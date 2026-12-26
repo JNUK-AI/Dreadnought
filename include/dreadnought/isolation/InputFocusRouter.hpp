@@ -59,6 +59,9 @@ public:
     /// @return Synthetic key-release batch cleared from the outgoing surface.
     [[nodiscard]] constexpr KeyReleaseBatch setFocusedSurface(uint32_t nextSurfaceId) noexcept
     {
+        if (nextSurfaceId == m_focusedSurfaceId) {
+            return KeyReleaseBatch { };
+        }
         const KeyReleaseBatch batch = m_keyState.releaseAllForFocusLoss(nextSurfaceId);
         m_focusedSurfaceId          = nextSurfaceId;
         return batch;
@@ -78,6 +81,7 @@ public:
         result.keyStateAccepted = true;
         if (event.kind == InputEventKind::KeyDown) {
             result.keyStateAccepted = m_keyState.recordKeyDown(m_focusedSurfaceId, event.keyCode);
+            result.delivered        = result.keyStateAccepted;
         } else if (event.kind == InputEventKind::KeyUp) {
             result.keyStateAccepted = m_keyState.recordKeyUp(m_focusedSurfaceId, event.keyCode);
         } else {

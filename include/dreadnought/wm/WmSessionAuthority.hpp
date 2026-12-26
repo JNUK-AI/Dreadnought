@@ -63,7 +63,8 @@ public:
             return WmAttachResult::DeniedBadgeMismatch;
         }
         const uint32_t required = isolation::kRightRead | isolation::kRightWrite | isolation::kRightManage;
-        if (!isolation::validateDescriptor(capability, callerBadge, required)) {
+        if ((capability.kind != isolation::ObjectKind::WindowManager)
+            || (!isolation::validateDescriptor(capability, callerBadge, required))) {
             ++m_deniedCount;
             return WmAttachResult::DeniedInvalidCapability;
         }

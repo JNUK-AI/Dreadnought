@@ -7,6 +7,7 @@
 #include "dreadnought/wm/SurfaceRolePolicy.hpp"
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -29,6 +30,7 @@ int32_t readI32(const uint8_t* data, size_t size, size_t offset) noexcept
 
 } // namespace
 
+/// @brief Bounded libFuzzer entry point exercising window manager layout, placement, and chrome.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     if (size < 16U) {
@@ -68,14 +70,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         static_cast<uint32_t>(data[2]) * 16U,
         static_cast<uint32_t>(data[3]) * 16U,
     };
-    static_cast<void>(dreadnought::wm::computeLayout(tree, area));
-    static_cast<void>(tree.floatingLayer().insertFloating(static_cast<uint32_t>(data[4]),
-        dreadnought::proto::PixelRect32 {
-            readI32(data, size, 4U) % 4096,
-            readI32(data, size, 8U) % 4096,
-            static_cast<uint32_t>(data[12]) * 4U,
-            static_cast<uint32_t>(data[13]) * 4U,
-        }));
+    if (dreadnought::wm::computeLayout(tree, area)) {
+        for (size_t i = 0U; i < tree.tiledCount(); ++i) {
+            dreadnought::wm::TileNode node { };
+            assert(tree.tiledNodeAt(i, node));
+            assert((node.bounds.width > 0U) && (node.bounds.height > 0U));
+        }
+    }
 
     dreadnought::wm::PlacementPolicy policy { };
     static_cast<void>(policy.recordSavedPlacement(static_cast<uint64_t>(data[4]) + 1ULL,
@@ -94,7 +95,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
             static_cast<uint32_t>(data[11]) * 8U,
         },
     };
-    static_cast<void>(dreadnought::wm::resolveInitialGeometry(policy, request));
+    const auto resolved = dreadnought::wm::resolveInitialGeometry(policy, request);
+    if (request.requestsGlobalCoords && !request.callerHasWmPrivilege && (request.preferredWidthPx > 0U)
+        && (request.preferredHeightPx > 0U)) {
+        assert(resolved.outcome == dreadnought::wm::PlacementOutcome::DeniedClientGlobalRequest);
+    }
 
     dreadnought::wm::SurfaceRolePolicy rolePolicy { };
     const dreadnought::wm::RoleNegotiationInput roleInput {
@@ -105,13 +110,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     static_cast<void>(dreadnought::wm::resolveDecorationMode(rolePolicy, roleInput));
 
     dreadnought::wm::MonitorWorkspaceMap wsMap { };
-    static_cast<void>(wsMap.bindMonitor(1U, 1U));
+    assert(wsMap.bindMonitor(1U, 1U));
     static_cast<void>(dreadnought::wm::switchMonitorWorkspace(
         wsMap, static_cast<uint32_t>(data[15] % 3U), static_cast<uint32_t>(data[15] % 20U)));
 
     const dreadnought::wm::SsdChromeMetrics metrics { };
     static_cast<void>(dreadnought::wm::SsdRenderer::hitTestChrome(
         readU32(data, size, 0U) % 512U, readU32(data, size, 4U) % 64U, static_cast<uint32_t>(data[12]) * 4U, metrics));
-
     return 0;
 }

@@ -118,6 +118,17 @@ public:
             return false;
         }
         for (size_t i = 0U; i < tx.opCount; ++i) {
+            const LayoutOp& op = tx.ops[i];
+            if (op.surfaceId == 0U) {
+                ++m_rejectedCount;
+                return false;
+            }
+            if ((op.kind == LayoutOpKind::SetBounds) && ((op.bounds.width == 0U) || (op.bounds.height == 0U))) {
+                ++m_rejectedCount;
+                return false;
+            }
+        }
+        for (size_t i = 0U; i < tx.opCount; ++i) {
             if (tx.ops[i].kind == LayoutOpKind::SetFocus) {
                 m_lastFocusedSurfaceId = tx.ops[i].surfaceId;
             }

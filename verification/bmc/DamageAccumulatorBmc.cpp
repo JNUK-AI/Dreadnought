@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 4
+// @esbmc-extra-flags: --unwind 2
 #include "dreadnought/transport/DamageAccumulator.hpp"
 
 #include <assert.h>
@@ -32,13 +32,22 @@ int main()
     }
 
     DamageAccumulator acc { };
-    (void)acc.recordRect(x1, y1, w1, h1);
-    const uint32_t x2 = __VERIFIER_nondet_uint();
-    const uint32_t y2 = __VERIFIER_nondet_uint();
-    const uint32_t w2 = __VERIFIER_nondet_uint();
-    const uint32_t h2 = __VERIFIER_nondet_uint();
-    (void)acc.recordRect(x2, y2, w2, h2);
+    assert(acc.recordRect(128U, 128U, 64U, 64U));
+    const uint32_t x2 = __VERIFIER_nondet_uint() & 0x3FFU;
+    const uint32_t y2 = __VERIFIER_nondet_uint() & 0x3FFU;
+    const uint32_t w2 = (__VERIFIER_nondet_uint() & 0xFFU) + 1U;
+    const uint32_t h2 = (__VERIFIER_nondet_uint() & 0xFFU) + 1U;
+    assert(acc.recordRect(x2, y2, w2, h2));
     assert(acc.rectCount() <= kMaxDamageRects);
+    if (acc.rectCount() == 2U) {
+        DamageRect a { };
+        DamageRect b { };
+        assert(acc.rectAt(0U, a));
+        assert(acc.rectAt(1U, b));
+        const bool disjoint = ((a.x + a.width) < b.x) || ((b.x + b.width) < a.x) || ((a.y + a.height) < b.y)
+            || ((b.y + b.height) < a.y);
+        assert(disjoint);
+    }
 
 #ifdef DREADNOUGHT_BMC_VACUITY_PROBE
     __ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");

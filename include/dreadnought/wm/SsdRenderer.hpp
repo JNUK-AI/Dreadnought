@@ -94,8 +94,12 @@ public:
             return false;
         }
         const uint64_t neededPixels = static_cast<uint64_t>(target.widthPx) * static_cast<uint64_t>(target.heightPx);
+        const uint64_t neededBytes  = neededPixels * 4ULL;
+        const uint64_t sliceEnd
+            = static_cast<uint64_t>(target.slice.byteOffset) + static_cast<uint64_t>(target.slice.byteLength);
         if ((static_cast<uint64_t>(target.pixels.size()) < neededPixels)
-            || (static_cast<uint64_t>(target.slice.byteLength) < (neededPixels * 4ULL))) {
+            || (static_cast<uint64_t>(target.slice.byteLength) < neededBytes)
+            || (sliceEnd > static_cast<uint64_t>(transport::kMaxSharedRegionBytes))) {
             return false;
         }
         const uint32_t fillColour = target.focused ? metrics.activeTitleColour : metrics.inactiveTitleColour;
@@ -139,30 +143,51 @@ public:
     }
 
 private:
-    /// @brief Fill border, background, and right-aligned close button pixels.
+    /// @brief Fill border, titlebar background, and distinct control button pixels.
     /// @param target Decoration target holding dimensions and pixel span.
     /// @param metrics Chrome sizing and colours.
     /// @param fillColour Active or inactive titlebar fill colour.
     static constexpr void drawChromeRows(
         SsdDecorationTarget& target, const SsdChromeMetrics& metrics, uint32_t fillColour) noexcept
     {
-        const uint32_t btn = metrics.buttonSizePx;
-        const bool hasBtn  = target.widthPx >= btn;
         for (uint32_t y = 0U; y < target.heightPx; ++y) {
             const bool isBorderY = (y < metrics.borderWidthPx) || ((y + metrics.borderWidthPx) >= target.heightPx);
             const size_t rowOff  = static_cast<size_t>(y) * static_cast<size_t>(target.widthPx);
             for (uint32_t x = 0U; x < target.widthPx; ++x) {
                 const bool isBorderX = (x < metrics.borderWidthPx) || ((x + metrics.borderWidthPx) >= target.widthPx);
-                const bool isClose   = hasBtn && (x >= (target.widthPx - btn)) && (!isBorderY) && (!isBorderX);
-                if (isBorderY || isBorderX) {
-                    target.pixels[rowOff + x] = metrics.borderColour;
-                } else if (isClose) {
-                    target.pixels[rowOff + x] = metrics.closeColour;
-                } else {
-                    target.pixels[rowOff + x] = fillColour;
-                }
+                target.pixels[rowOff + x] = (isBorderY || isBorderX)
+                    ? metrics.borderColour
+                    : chooseInteriorColour(x, target.widthPx, metrics, fillColour);
             }
         }
+    }
+
+    /// @brief Select interior pixel colour for drag bar or right-aligned buttons.
+    /// @param x Horizontal pixel coordinate inside the titlebar.
+    /// @param widthPx Total titlebar width in pixels.
+    /// @param metrics Chrome sizing and colour metrics.
+    /// @param fillColour Active or inactive titlebar fill colour.
+    /// @return Packed `A8R8G8B8` pixel colour.
+    [[nodiscard]] static constexpr uint32_t chooseInteriorColour(
+        uint32_t x, uint32_t widthPx, const SsdChromeMetrics& metrics, uint32_t fillColour) noexcept
+    {
+        const uint32_t btn = metrics.buttonSizePx;
+        if ((btn > 0U) && (widthPx >= (btn * 3U))) {
+            if (x >= (widthPx - btn)) {
+                return metrics.closeColour;
+            }
+            if (x >= (widthPx - (btn * 2U))) {
+                return metrics.borderColour;
+            }
+            if (x >= (widthPx - (btn * 3U))) {
+                return (metrics.inactiveTitleColour ^ 0x00181818U) | 0xFF000000U;
+            }
+        } else if ((btn > 0U) && (widthPx >= btn) && (x >= (widthPx - btn))) {
+            return metrics.closeColour;
+        } else {
+            return fillColour;
+        }
+        return fillColour;
     }
 
     /// @brief Cumulative count of rendered `SSD` chrome slices.

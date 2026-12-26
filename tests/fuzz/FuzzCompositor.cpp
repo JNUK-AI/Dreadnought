@@ -5,10 +5,12 @@
 #include "dreadnought/compositor/SwapchainLease.hpp"
 
 #include <array>
+#include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 
+/// @brief Bounded libFuzzer entry point exercising clipping, resize latch, timeline, and compositor.
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
     if (size < 12U) {
@@ -33,11 +35,13 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
             dreadnought::proto::PixelRect32 { static_cast<int32_t>(x), static_cast<int32_t>(y), w, h }, vp, batch)
         && batch.intersects) {
         dreadnought::proto::PixelRect32 tile { };
-        (void)dreadnought::compositor::MultiOutputClipper::tileAt(batch, data[9], tile);
+        if (dreadnought::compositor::MultiOutputClipper::tileAt(batch, data[9], tile)) {
+            assert(tile.width > 0U && tile.height > 0U);
+        }
     }
 
     dreadnought::compositor::ResizeLatch latch { };
-    (void)latch.initialiseGeometry(1ULL, 640U, 480U);
+    assert(latch.initialiseGeometry(1ULL, 640U, 480U));
     (void)latch.proposeResize(dreadnought::compositor::ResizeProposal {
         2ULL,
         static_cast<uint32_t>(data[10]) + 1U,
@@ -47,22 +51,27 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     if ((data[9] & 1U) != 0U) {
         (void)latch.acknowledgeClientResize(2ULL);
     }
-    (void)dreadnought::compositor::evaluateLatch(latch, static_cast<uint64_t>(data[8]) + 10ULL);
+    const auto geom = dreadnought::compositor::evaluateLatch(latch, static_cast<uint64_t>(data[8]) + 10ULL);
+    assert((geom.serial == 1ULL) || (geom.serial == 2ULL));
+    assert((geom.widthPx > 0U) && (geom.heightPx > 0U));
 
     dreadnought::compositor::SwapchainLeaseTable leases { };
     const uint32_t bufId = static_cast<uint32_t>(data[10] % 8U) + 1U;
-    (void)leases.registerBuffer(bufId);
-    (void)dreadnought::compositor::acquireForComposite(leases, bufId, 1ULL);
-    (void)dreadnought::compositor::promoteToScanout(leases, bufId);
-    (void)dreadnought::compositor::retireOnVBlank(leases, bufId, 1ULL);
+    assert(leases.registerBuffer(bufId) == dreadnought::compositor::LeaseResult::Ok);
+    assert(
+        dreadnought::compositor::acquireForComposite(leases, bufId, 1ULL) == dreadnought::compositor::LeaseResult::Ok);
+    assert(dreadnought::compositor::promoteToScanout(leases, bufId) == dreadnought::compositor::LeaseResult::Ok);
+    assert(dreadnought::compositor::retireOnVBlank(leases, bufId, 1ULL) == dreadnought::compositor::LeaseResult::Ok);
 
     dreadnought::compositor::OutputTimeline timeline { };
-    (void)timeline.configureOutput(dreadnought::compositor::OutputClockConfig { 1U, 60U, 1U, 2U }, 0ULL);
+    assert(timeline.configureOutput(dreadnought::compositor::OutputClockConfig { 1U, 60U, 1U, 2U }, 0ULL));
     bool fired = false;
     (void)dreadnought::compositor::advanceOutputClock(
         timeline, 1U, static_cast<uint64_t>(data[11]) * 1000000ULL, fired);
 
     std::array<uint32_t, 64U * 64U> back { };
+    std::array<uint32_t, 64U * 64U> scanout { };
+    scanout.fill(0xFFAA5500U);
     std::array<uint32_t, 64U * 64U> src { };
     src[0] = (static_cast<uint32_t>(data[0]) << 24U) | (static_cast<uint32_t>(data[1]) << 16U)
         | (static_cast<uint32_t>(data[2]) << 8U) | static_cast<uint32_t>(data[3]);
@@ -72,22 +81,27 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
             64U,
             64U,
             64U,
-            0,
-            0,
+            static_cast<int32_t>(data[2]) - 16,
+            static_cast<int32_t>(data[3]) - 16,
             dreadnought::colour::PixelEncodingKind::A8R8G8B8,
             (data[8] & 1U) != 0U,
         },
     } };
     std::array<dreadnought::proto::PixelRect32, 1U> tiles { {
-        dreadnought::proto::PixelRect32 { 0, 0, 64U, 64U },
+        dreadnought::proto::PixelRect32 {
+            static_cast<int32_t>(data[4] % 96U),
+            static_cast<int32_t>(data[5] % 96U),
+            static_cast<uint32_t>(data[6] % 64U) + 1U,
+            static_cast<uint32_t>(data[7] % 64U) + 1U,
+        },
     } };
-    dreadnought::compositor::BackbufferTarget target { 1U, std::span<uint32_t>(back.data(), back.size()), nullptr, 64U,
-        64U, 64U };
+    dreadnought::compositor::BackbufferTarget target { 1U, std::span<uint32_t>(back.data(), back.size()),
+        scanout.data(), 64U, 64U, 64U };
     dreadnought::compositor::BackbufferCompositor comp { };
     dreadnought::compositor::CompositedFrame out { };
     const dreadnought::calibrator::CalibrationSnapshot snap { 1ULL, true,
         dreadnought::calibrator::makeIdentityTable() };
-    (void)dreadnought::compositor::compositeDirtyTiles(comp, target,
+    const bool ok           = dreadnought::compositor::compositeDirtyTiles(comp, target,
         dreadnought::compositor::DirtyTileBatchInput {
             std::span<const dreadnought::compositor::SurfaceLayerView>(layers.data(), layers.size()),
             std::span<const dreadnought::proto::PixelRect32>(tiles.data(), tiles.size()),
@@ -95,5 +109,15 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
             1ULL,
         },
         out);
+    const bool tileInBounds = (tiles[0].x >= 0) && (tiles[0].y >= 0)
+        && ((tiles[0].x + static_cast<int64_t>(tiles[0].width)) <= 64LL)
+        && ((tiles[0].y + static_cast<int64_t>(tiles[0].height)) <= 64LL);
+    if (!tileInBounds) {
+        assert(!ok);
+    }
+    if (ok) {
+        assert(((tiles[0].x % 64) == 0) && ((tiles[0].y % 64) == 0));
+    }
+    assert(scanout[0] == 0xFFAA5500U);
     return 0;
 }

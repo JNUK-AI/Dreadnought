@@ -226,22 +226,30 @@ public:
             ++m_layoutVersion;
             return true;
         }
-        proto::PixelRect32 remaining = workspaceArea;
-        for (size_t i = 0U; i < m_tiledCount; ++i) {
-            if ((i + 1U) == m_tiledCount) {
-                m_tiled[i].bounds = remaining;
+        std::array<PartitionWorkItem, kMaxTiledSurfaces> stack { };
+        size_t stackTop = 1U;
+        stack[0]        = PartitionWorkItem { 0U, m_tiledCount, workspaceArea, 0U };
+        while (stackTop > 0U) {
+            --stackTop;
+            const PartitionWorkItem item = stack[stackTop];
+            const size_t count           = item.end - item.begin;
+            if (count == 1U) {
+                m_tiled[item.begin].bounds = item.area;
                 continue;
             }
-            if (m_tiled[i].axis == SplitAxis::Vertical) {
-                const uint32_t splitW = clampSplit(remaining.width, m_tiled[i].ratioMilli);
-                m_tiled[i].bounds     = proto::PixelRect32 { remaining.x, remaining.y, splitW, remaining.height };
-                remaining.x += static_cast<int32_t>(splitW);
-                remaining.width -= splitW;
-            } else {
-                const uint32_t splitH = clampSplit(remaining.height, m_tiled[i].ratioMilli);
-                m_tiled[i].bounds     = proto::PixelRect32 { remaining.x, remaining.y, remaining.width, splitH };
-                remaining.y += static_cast<int32_t>(splitH);
-                remaining.height -= splitH;
+            const size_t mid          = item.begin + (count / 2U);
+            const SplitAxis axis      = chooseSplitAxis(item);
+            const uint32_t ratioMilli = chooseSplitRatio(item, mid);
+            proto::PixelRect32 firstBox { };
+            proto::PixelRect32 secondBox { };
+            splitRectangle(item.area, axis, ratioMilli, firstBox, secondBox);
+            if (stackTop < kMaxTiledSurfaces) {
+                stack[stackTop] = PartitionWorkItem { mid, item.end, secondBox, item.depth + 1U };
+                ++stackTop;
+            }
+            if (stackTop < kMaxTiledSurfaces) {
+                stack[stackTop] = PartitionWorkItem { item.begin, mid, firstBox, item.depth + 1U };
+                ++stackTop;
             }
         }
         ++m_layoutVersion;
@@ -312,6 +320,66 @@ public:
     }
 
 private:
+    /// @brief Iterative partition stack record for balanced binary layout splits.
+    /// @satisfies REQ-DS-007-01
+    struct PartitionWorkItem {
+        /// @brief Inclusive start index inside `m_tiled`.
+        size_t begin { 0U };
+        /// @brief Exclusive end index inside `m_tiled`.
+        size_t end { 0U };
+        /// @brief Logical rectangle assigned to `[begin, end)`.
+        proto::PixelRect32 area { };
+        /// @brief Split depth controlling alternating partition axes.
+        uint32_t depth { 0U };
+    };
+
+    /// @brief Choose vertical or horizontal split axis for a partition item.
+    /// @param item Current work item covering `[begin, end)`.
+    /// @return Chosen `SplitAxis` preserving balanced aspect ratios.
+    [[nodiscard]] constexpr SplitAxis chooseSplitAxis(const PartitionWorkItem& item) const noexcept
+    {
+        if ((m_tiledCount <= 3U) && ((item.end - item.begin) == 2U)) {
+            return m_tiled[item.begin].axis;
+        }
+        return ((item.depth & 1U) == 0U) ? SplitAxis::Vertical : SplitAxis::Horizontal;
+    }
+
+    /// @brief Choose split ratio matching node preference for pairs or balanced share for groups.
+    /// @param item Current work item covering `[begin, end)`.
+    /// @param mid Midpoint splitting `[begin, end)` into left and right halves.
+    /// @return Ratio in milli-units inside `[100, 900]`.
+    [[nodiscard]] constexpr uint32_t chooseSplitRatio(const PartitionWorkItem& item, size_t mid) const noexcept
+    {
+        const size_t count = item.end - item.begin;
+        if (count == 2U) {
+            return m_tiled[item.begin].ratioMilli;
+        }
+        const size_t leftCount = mid - item.begin;
+        return static_cast<uint32_t>((leftCount * 1000U) / count);
+    }
+
+    /// @brief Split `area` along `axis` using `ratioMilli` into two disjoint rectangles.
+    /// @param area Parent logical rectangle.
+    /// @param axis Partition orientation.
+    /// @param ratioMilli Split fraction in `[100, 900]`.
+    /// @param firstBox Output left or top child rectangle.
+    /// @param secondBox Output right or bottom child rectangle.
+    static constexpr void splitRectangle(const proto::PixelRect32& area, SplitAxis axis, uint32_t ratioMilli,
+        proto::PixelRect32& firstBox, proto::PixelRect32& secondBox) noexcept
+    {
+        if (axis == SplitAxis::Vertical) {
+            const uint32_t splitW = clampSplit(area.width, ratioMilli);
+            const int32_t nextX   = area.x + static_cast<int32_t>(splitW);
+            firstBox              = proto::PixelRect32 { area.x, area.y, splitW, area.height };
+            secondBox             = proto::PixelRect32 { nextX, area.y, area.width - splitW, area.height };
+        } else {
+            const uint32_t splitH = clampSplit(area.height, ratioMilli);
+            const int32_t nextY   = area.y + static_cast<int32_t>(splitH);
+            firstBox              = proto::PixelRect32 { area.x, area.y, area.width, splitH };
+            secondBox             = proto::PixelRect32 { area.x, nextY, area.width, area.height - splitH };
+        }
+    }
+
     /// @brief Validate workspace extents and right/bottom signed-origin overflow bounds.
     /// @param area Candidate logical workspace rectangle.
     /// @return True when dimensions lie in `[32, 16384]` and edges fit in `int32_t`.

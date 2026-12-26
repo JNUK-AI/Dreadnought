@@ -50,11 +50,12 @@ struct DamageRect {
     if ((right > maxDim) || (bottom > maxDim)) {
         return false;
     }
-    const uint64_t tile     = static_cast<uint64_t>(kDamageTilePx);
-    const uint64_t snapX    = (static_cast<uint64_t>(x) / tile) * tile;
-    const uint64_t snapY    = (static_cast<uint64_t>(y) / tile) * tile;
-    const uint64_t snapEndX = ((right + tile - 1ULL) / tile) * tile;
-    const uint64_t snapEndY = ((bottom + tile - 1ULL) / tile) * tile;
+    static_assert((kDamageTilePx & (kDamageTilePx - 1U)) == 0U, "kDamageTilePx must be a power of two");
+    const uint64_t mask     = static_cast<uint64_t>(kDamageTilePx) - 1ULL;
+    const uint64_t snapX    = static_cast<uint64_t>(x) & ~mask;
+    const uint64_t snapY    = static_cast<uint64_t>(y) & ~mask;
+    const uint64_t snapEndX = (right + mask) & ~mask;
+    const uint64_t snapEndY = (bottom + mask) & ~mask;
     outSnapped.x            = static_cast<uint32_t>(snapX);
     outSnapped.y            = static_cast<uint32_t>(snapY);
     outSnapped.width        = static_cast<uint32_t>(snapEndX - snapX);
@@ -81,11 +82,24 @@ public:
         if (!snapRectToTileGrid(x, y, width, height, snapped)) {
             return false;
         }
+        if (m_count == 0U) {
+            m_rects[0] = snapped;
+            m_count    = 1U;
+            return true;
+        }
+        size_t mergedIdx = kMaxDamageRects;
         for (size_t i = 0U; i < m_count; ++i) {
             if (rectsOverlapOrTouch(m_rects[i], snapped)) {
-                m_rects[i] = boundingUnion(m_rects[i], snapped);
-                return true;
+                mergedIdx = i;
+                break;
             }
+        }
+        if (mergedIdx != kMaxDamageRects) {
+            m_rects[mergedIdx] = boundingUnion(m_rects[mergedIdx], snapped);
+            if (m_count > 1U) {
+                coalesceMergedSlot(mergedIdx);
+            }
+            return true;
         }
         if (m_count < kMaxDamageRects) {
             m_rects[m_count] = snapped;
@@ -94,6 +108,7 @@ public:
         }
         const size_t bestIdx = findMinGrowthIndex(snapped);
         m_rects[bestIdx]     = boundingUnion(m_rects[bestIdx], snapped);
+        coalesceMergedSlot(bestIdx);
         return true;
     }
 
@@ -163,12 +178,55 @@ private:
         };
     }
 
-    /// @brief Compute rectangle area using 64-bit unsigned arithmetic.
-    /// @param rect Rectangle to measure.
-    /// @return Area in square pixels.
-    [[nodiscard]] static constexpr uint64_t rectArea(const DamageRect& rect) noexcept
+    /// @brief Compute tile-unit rectangle area using bounded 32-bit arithmetic.
+    /// @param rect Tile-aligned rectangle to measure.
+    /// @return Area in square `64x64` tiles (`<= 256 * 256`).
+    [[nodiscard]] static constexpr uint32_t rectArea(const DamageRect& rect) noexcept
     {
-        return static_cast<uint64_t>(rect.width) * static_cast<uint64_t>(rect.height);
+        return (rect.width >> 6U) * (rect.height >> 6U);
+    }
+
+    /// @brief Merge any active entries overlapping `targetIdx` in one linear pass.
+    /// @param targetIdx Index of the recently expanded rectangle slot.
+    /// @return True when at least one additional rectangle merged into `targetIdx`.
+    [[nodiscard]] constexpr bool coalesceOnePass(size_t& targetIdx) noexcept
+    {
+        bool anyMerged    = false;
+        DamageRect merged = m_rects[targetIdx];
+        size_t writeCount = 0U;
+        size_t nextTarget = 0U;
+        for (size_t i = 0U; i < m_count; ++i) {
+            if (i == targetIdx) {
+                nextTarget          = writeCount;
+                m_rects[writeCount] = merged;
+                ++writeCount;
+            } else if (rectsOverlapOrTouch(merged, m_rects[i])) {
+                merged    = boundingUnion(merged, m_rects[i]);
+                anyMerged = true;
+            } else {
+                m_rects[writeCount] = m_rects[i];
+                ++writeCount;
+            }
+        }
+        m_rects[nextTarget] = merged;
+        m_count             = writeCount;
+        targetIdx           = nextTarget;
+        return anyMerged;
+    }
+
+    /// @brief Repeatedly merge overlapping entries until all stored rectangles are disjoint.
+    /// @param targetIdx Index of the recently expanded rectangle slot.
+    constexpr void coalesceMergedSlot(size_t targetIdx) noexcept
+    {
+        if (m_count <= 2U) {
+            static_cast<void>(coalesceOnePass(targetIdx));
+            return;
+        }
+        for (size_t pass = 0U; pass < kMaxDamageRects; ++pass) {
+            if (!coalesceOnePass(targetIdx)) {
+                break;
+            }
+        }
     }
 
     /// @brief Select the active slot with minimum bounding-union area growth.
@@ -177,9 +235,9 @@ private:
     [[nodiscard]] constexpr size_t findMinGrowthIndex(const DamageRect& incoming) const noexcept
     {
         size_t bestIdx     = 0U;
-        uint64_t bestDelta = rectArea(boundingUnion(m_rects[0], incoming)) - rectArea(m_rects[0]);
+        uint32_t bestDelta = rectArea(boundingUnion(m_rects[0], incoming)) - rectArea(m_rects[0]);
         for (size_t i = 1U; i < m_count; ++i) {
-            const uint64_t delta = rectArea(boundingUnion(m_rects[i], incoming)) - rectArea(m_rects[i]);
+            const uint32_t delta = rectArea(boundingUnion(m_rects[i], incoming)) - rectArea(m_rects[i]);
             if (delta < bestDelta) {
                 bestDelta = delta;
                 bestIdx   = i;

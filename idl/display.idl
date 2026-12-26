@@ -23,5 +23,6 @@ enum DisplayOp u64 {
     AckConfigure = 0x60C
     QueryOutputs = 0x60D
     QuerySemanticTree = 0x60E
+    AdoptWmSnapshot = 0x60F
     Shutdown = 0x6FF
 }
