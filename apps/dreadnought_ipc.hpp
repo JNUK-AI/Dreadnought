@@ -41,6 +41,171 @@ struct StatusPayload {
 
 static_assert(sizeof(StatusPayload) <= proto::kDisplayMaxInlineBytes);
 
+/// @brief Maximum surfaces carried in one live scene snapshot or layout update payload.
+inline constexpr size_t kMaxWireSurfaces = 9U;
+
+/// @brief Magic tag identifying structured `FrameSubmitPayload` messages.
+inline constexpr uint32_t kFrameSubmitMagic = 0x46524D31U;
+
+/// @brief Magic tag identifying structured `ConfigureReplyPayload` replies.
+inline constexpr uint32_t kConfigureReplyMagic = 0x43464731U;
+
+/// @brief Magic tag identifying structured `LayoutUpdatePayload` commits.
+inline constexpr uint32_t kLayoutUpdateMagic = 0x4C415931U;
+
+/// @brief Calibration preset bytes carried in `LoadCalibrationTable` inline payload.
+inline constexpr uint8_t kCalPresetIdentity = 0U;
+inline constexpr uint8_t kCalPresetWarm     = 12U;
+inline constexpr uint8_t kCalPresetCool     = 200U;
+
+/// @brief Host keyboard and pointer shortcut codes forwarded from display server to window manager.
+namespace WmShortcutKey {
+/// @brief No pending shortcut event.
+inline constexpr uint32_t kKeyNone = 0U;
+/// @brief Advance keyboard focus to the next surface on the active workspace.
+inline constexpr uint32_t kKeyFocusNext = 1U;
+/// @brief Move keyboard focus to the previous surface on the active workspace.
+inline constexpr uint32_t kKeyFocusPrev = 2U;
+/// @brief Toggle focused surface between tiled and floating layers.
+inline constexpr uint32_t kKeyToggleFloat = 3U;
+/// @brief Switch active workspace to workspace `1`.
+inline constexpr uint32_t kKeyWorkspace1 = 4U;
+/// @brief Switch active workspace to workspace `2`.
+inline constexpr uint32_t kKeyWorkspace2 = 5U;
+/// @brief Switch active workspace to workspace `3`.
+inline constexpr uint32_t kKeyWorkspace3 = 6U;
+/// @brief Toggle high-contrast zero-motion `SSD` theme.
+inline constexpr uint32_t kKeyToggleHighContrast = 7U;
+/// @brief Cycle active output calibration table preset.
+inline constexpr uint32_t kKeyCycleCalibration = 8U;
+/// @brief Move focused floating surface left.
+inline constexpr uint32_t kKeyMoveLeft = 9U;
+/// @brief Move focused floating surface right.
+inline constexpr uint32_t kKeyMoveRight = 10U;
+/// @brief Move focused floating surface up.
+inline constexpr uint32_t kKeyMoveUp = 11U;
+/// @brief Move focused floating surface down.
+inline constexpr uint32_t kKeyMoveDown = 12U;
+/// @brief Grow focused floating surface or expand tiled split ratio.
+inline constexpr uint32_t kKeyResizeGrow = 13U;
+/// @brief Shrink focused floating surface or narrow tiled split ratio.
+inline constexpr uint32_t kKeyResizeShrink = 14U;
+/// @brief Request closure of the currently focused surface.
+inline constexpr uint32_t kKeyCloseFocused = 15U;
+/// @brief Toggle tiled split orientation between vertical and horizontal.
+inline constexpr uint32_t kKeyCycleSplitAxis = 16U;
+/// @brief Base code for pointer-clicking a surface to focus it (`base + surfaceId`).
+inline constexpr uint32_t kKeyFocusSurfaceBase = 100U;
+/// @brief Base code for clicking a surface `SSD` close button (`base + surfaceId`).
+inline constexpr uint32_t kKeyCloseSurfaceBase = 200U;
+} // namespace WmShortcutKey
+
+/// @brief Structured `SubmitFrameBatch` payload describing a client `POSIX` `SHM` buffer.
+struct FrameSubmitPayload {
+    /// @brief Must equal `kFrameSubmitMagic`.
+    uint32_t magic { kFrameSubmitMagic };
+    /// @brief Client pixel buffer width in pixels.
+    uint32_t widthPx { 0U };
+    /// @brief Client pixel buffer height in pixels.
+    uint32_t heightPx { 0U };
+    /// @brief Client pixel buffer row stride in pixels.
+    uint32_t stridePixels { 0U };
+    /// @brief Monotonic client frame counter.
+    uint64_t frameSeq { 0ULL };
+    /// @brief Null-terminated `POSIX` shared-memory object name starting with `'/'`.
+    char shmName[64] { };
+};
+
+static_assert(sizeof(FrameSubmitPayload) <= proto::kDisplayMaxInlineBytes);
+
+/// @brief Inline reply payload returned to clients on `SubmitFrameBatch`.
+struct ConfigureReplyPayload {
+    /// @brief Must equal `kConfigureReplyMagic`.
+    uint32_t magic { kConfigureReplyMagic };
+    /// @brief Window-manager-assigned logical width in pixels.
+    uint32_t assignedWidthPx { 0U };
+    /// @brief Window-manager-assigned logical height in pixels.
+    uint32_t assignedHeightPx { 0U };
+    /// @brief Non-zero when this surface holds active keyboard focus.
+    uint32_t focused { 0U };
+    /// @brief Currently displayed workspace identifier (`1..3`).
+    uint32_t activeWorkspace { 1U };
+    /// @brief Workspace identifier assigned to this surface.
+    uint32_t ownWorkspace { 1U };
+    /// @brief Non-zero when an authenticated window manager is currently attached.
+    uint32_t wmAttached { 0U };
+    /// @brief Active output calibration table generation.
+    uint32_t calGeneration { 1U };
+};
+
+static_assert(sizeof(ConfigureReplyPayload) <= proto::kDisplayMaxInlineBytes);
+
+/// @brief Compact wire geometry record for one active client surface (`24 B`).
+struct SurfaceStateWire {
+    /// @brief Non-zero surface identifier.
+    uint32_t surfaceId { 0U };
+    /// @brief Logical left coordinate in output pixels.
+    int32_t x { 0 };
+    /// @brief Logical top coordinate in output pixels.
+    int32_t y { 0 };
+    /// @brief Logical width in output pixels.
+    uint32_t width { 0U };
+    /// @brief Logical height in output pixels.
+    uint32_t height { 0U };
+    /// @brief Workspace identifier owning this surface (`1..3`).
+    uint16_t workspaceId { 1U };
+    /// @brief Non-zero when the surface floats above tiled splits.
+    uint8_t floating { 0U };
+    /// @brief Non-zero when the surface holds keyboard focus.
+    uint8_t focused { 0U };
+};
+
+static_assert(sizeof(SurfaceStateWire) == 24U);
+
+/// @brief Live scene snapshot returned by `DisplayOp::QuerySemanticTree` to the window manager.
+struct SceneSnapshotPayload {
+    /// @brief Primary output width in pixels.
+    uint32_t outputWidthPx { 0U };
+    /// @brief Primary output height in pixels.
+    uint32_t outputHeightPx { 0U };
+    /// @brief Currently focused surface identifier, or `0`.
+    uint32_t focusedSurfaceId { 0U };
+    /// @brief Currently displayed workspace identifier (`1..3`).
+    uint32_t activeWorkspace { 1U };
+    /// @brief Non-zero when high-contrast zero-motion theme is active.
+    uint32_t highContrast { 0U };
+    /// @brief Number of valid entries in `surfaces`.
+    uint32_t surfaceCount { 0U };
+    /// @brief Pending `WmShortcutKey` code forwarded from host input (`0` if none).
+    uint32_t pendingKeyCode { 0U };
+    /// @brief Monotonic server scene revision counter.
+    uint32_t layoutRevision { 0U };
+    /// @brief Active surfaces packed up to `kMaxWireSurfaces`.
+    SurfaceStateWire surfaces[kMaxWireSurfaces] { };
+};
+
+static_assert(sizeof(SceneSnapshotPayload) <= proto::kDisplayMaxInlineBytes);
+
+/// @brief Structured `CommitLayoutTransaction` payload sent by `dreadnought-wm`.
+struct LayoutUpdatePayload {
+    /// @brief Must equal `kLayoutUpdateMagic`.
+    uint32_t magic { kLayoutUpdateMagic };
+    /// @brief Requested focused surface identifier, or `0`.
+    uint32_t focusedSurfaceId { 0U };
+    /// @brief Active workspace identifier (`1..3`).
+    uint32_t activeWorkspace { 1U };
+    /// @brief Non-zero when high-contrast zero-motion theme should be active.
+    uint32_t highContrast { 0U };
+    /// @brief Number of valid entries in `surfaces`.
+    uint32_t surfaceCount { 0U };
+    /// @brief Optional surface identifier to close cleanly, or `0`.
+    uint32_t closeSurfaceId { 0U };
+    /// @brief Computed surface layout records packed up to `kMaxWireSurfaces`.
+    SurfaceStateWire surfaces[kMaxWireSurfaces] { };
+};
+
+static_assert(sizeof(LayoutUpdatePayload) <= proto::kDisplayMaxInlineBytes);
+
 /// @brief Kernel-authenticated peer credentials read via `SO_PEERCRED`.
 struct PeerCred {
     /// @brief Peer process identifier.

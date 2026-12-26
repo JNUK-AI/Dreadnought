@@ -12,14 +12,27 @@
 int main(int argc, char** argv)
 {
     std::string socketPath { };
+    uint8_t preset = dreadnought::ipc::kCalPresetWarm;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if ((arg == "--help") || (arg == "-h")) {
-            std::cout << "Usage: dreadnought-displaycal --socket <path>\n";
+            std::cout << "Usage: dreadnought-displaycal --socket <path> [--preset <identity|warm|cool>]\n";
             return 0;
         }
         if ((arg == "--socket") && ((i + 1) < argc)) {
             socketPath = argv[++i];
+        } else if ((arg == "--preset") && ((i + 1) < argc)) {
+            const std::string_view name(argv[++i]);
+            if (name == "identity") {
+                preset = dreadnought::ipc::kCalPresetIdentity;
+            } else if (name == "warm") {
+                preset = dreadnought::ipc::kCalPresetWarm;
+            } else if (name == "cool") {
+                preset = dreadnought::ipc::kCalPresetCool;
+            } else {
+                std::cerr << "[ERROR] dreadnought-displaycal: invalid preset (expected identity, warm, or cool)\n";
+                return 2;
+            }
         } else {
             std::cerr << "[ERROR] dreadnought-displaycal: invalid argument\n";
             return 2;
@@ -39,7 +52,7 @@ int main(int argc, char** argv)
     dreadnought::proto::DisplayMessageHeader req { };
     req.opcode   = static_cast<uint64_t>(dreadnought::proto::DisplayOp::LoadCalibrationTable);
     req.objectId = 1ULL;
-    const std::array<uint8_t, 1U> payload { 12U };
+    const std::array<uint8_t, 1U> payload { preset };
     std::array<uint8_t, dreadnought::proto::kDisplayMaxInlineBytes> rxBuf { };
     size_t rxLen = 0U;
     dreadnought::proto::DisplayMessageHeader resp { };

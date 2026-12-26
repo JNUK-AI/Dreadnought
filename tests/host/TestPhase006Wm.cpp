@@ -363,6 +363,27 @@ TEST(Phase006Unit, HybridWorkspaceTreeAndMonitorWorkspaceMap)
     EXPECT_TRUE(tree.removeTiled(2U));
     EXPECT_EQ(tree.tiledCount(), 2U);
 
+    HybridWorkspaceTree horiz3 { };
+    ASSERT_TRUE(horiz3.insertTiled(1U, SplitAxis::Horizontal, 500U));
+    ASSERT_TRUE(horiz3.insertTiled(2U, SplitAxis::Vertical, 500U));
+    ASSERT_TRUE(horiz3.insertTiled(3U, SplitAxis::Vertical, 500U));
+    ASSERT_TRUE(computeLayout(horiz3, PixelRect32 { 0, 0, 1920U, 1080U }));
+    TileNode h0 { };
+    ASSERT_TRUE(horiz3.tiledNodeAt(0U, h0));
+    EXPECT_EQ(h0.bounds.width, 1920U);
+    EXPECT_LT(h0.bounds.height, 1080U);
+
+    HybridWorkspaceTree horiz4 { };
+    ASSERT_TRUE(horiz4.insertTiled(1U, SplitAxis::Horizontal, 500U));
+    ASSERT_TRUE(horiz4.insertTiled(2U, SplitAxis::Vertical, 500U));
+    ASSERT_TRUE(horiz4.insertTiled(3U, SplitAxis::Vertical, 500U));
+    ASSERT_TRUE(horiz4.insertTiled(4U, SplitAxis::Vertical, 500U));
+    ASSERT_TRUE(computeLayout(horiz4, PixelRect32 { 0, 0, 1920U, 1080U }));
+    TileNode q0 { };
+    ASSERT_TRUE(horiz4.tiledNodeAt(0U, q0));
+    EXPECT_EQ(q0.bounds.width, 960U);
+    EXPECT_EQ(q0.bounds.height, 540U);
+
     EXPECT_FALSE(tree.floatingLayer().insertFloating(0U, PixelRect32 { 0, 0, 100U, 100U }));
     EXPECT_FALSE(tree.floatingLayer().raiseToFront(55U));
     EXPECT_FALSE(tree.floatingLayer().removeFloating(55U));

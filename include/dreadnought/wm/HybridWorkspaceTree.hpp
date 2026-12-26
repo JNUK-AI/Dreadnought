@@ -338,10 +338,14 @@ private:
     /// @return Chosen `SplitAxis` preserving balanced aspect ratios.
     [[nodiscard]] constexpr SplitAxis chooseSplitAxis(const PartitionWorkItem& item) const noexcept
     {
-        if ((m_tiledCount <= 3U) && ((item.end - item.begin) == 2U)) {
+        if (m_tiledCount <= 3U) {
             return m_tiled[item.begin].axis;
         }
-        return ((item.depth & 1U) == 0U) ? SplitAxis::Vertical : SplitAxis::Horizontal;
+        const SplitAxis rootAxis = m_tiled[0].axis;
+        if ((item.depth & 1U) == 0U) {
+            return rootAxis;
+        }
+        return (rootAxis == SplitAxis::Vertical) ? SplitAxis::Horizontal : SplitAxis::Vertical;
     }
 
     /// @brief Choose split ratio matching node preference for pairs or balanced share for groups.

@@ -28,6 +28,34 @@ python3 tools/vanguard/vanguard.py sysml-verify . build
 
 All `Vanguard` gates enforce WebKit formatting, `100%` Doxygen `AST` coverage, `ASD-STE100` British English, and metric `SI` units. Coverage floors require `90%` lines, `95%` functions, and `70%` branches (`80%` lines and `60%` branches per file).
 
+## Interactive Host Demo
+
+Launch a live split-process `SDL2` desktop session with three `dreadnought-demo` clients:
+
+```bash
+./tools/run_demo.sh
+```
+
+Use `Tab` to cycle focus, `1`..`3` for workspaces, and `F` to float surfaces. Toggle high contrast with `H` and calibration with `C`. Kill and restart `dreadnought-wm` to observe live client survival without visual tearing.
+
+### Capability Gallery
+
+These screenshots are captured directly from the live `Ring-3` display stack with `python3 tools/capture_demo_screenshots.py`.
+
+| Tiled Layout and `SSD` Chrome | Master-Top Split and Live Calibration |
+| :---: | :---: |
+| ![Master-left tiled layout with three demo clients](docs/assets/demo-tiled-layouts.png) | ![Master-top tiled layout with cool calibration preset](docs/assets/demo-calibration-cool.png) |
+| Default master-left tiling with three independent `dreadnought-demo` clients and server-side decorations. | Press `S` to cycle splits and run `dreadnought-displaycal --preset cool` for live `CAL:G3` colour output. |
+| **Floating Surface and High-Contrast Theme** | **Crash-Isolated `WM` Survival** |
+| ![Floating window layered over tiled windows with high-contrast theme](docs/assets/demo-floating-high-contrast.png) | ![Three demo clients surviving window manager termination](docs/assets/demo-wm-survival.png) |
+| Floating `SURF #1` layered over tiled windows with `HC` high-contrast zero-motion borders. | All three clients keep rendering after `dreadnought-wm` exits (`WM:DETACHED(SURVIVAL)`). |
+
+### Architecture Overview
+
+The diagram below shows how isolated clients, `dreadnought-display`, `dreadnought-wm`, and `dreadnought-displaycal` communicate across `Ring-3` bulkheads and the acyclic `11`-module `DAG`.
+
+![Dreadnought compartmentalised Ring-3 display architecture](docs/assets/dreadnought-architecture.svg)
+
 ## Implementation Roadmap
 
 See [PLAN.md](PLAN.md) for the complete `8`-region, `9`-parent, `53`-leaf requirements registry and phase dependency graph.
