@@ -1,5 +1,5 @@
 package DreadnoughtRequirements {
-    doc /* Normative Phase 001 through Phase 005 requirements for the Dreadnought display protocol standard. */
+    doc /* Normative Phase 001 through Phase 006 requirements for the Dreadnought display protocol standard. */
     private import VanguardNormative::*;
 
     requirement def <'REQ-DS-001'> ColourManagement {
@@ -415,6 +415,138 @@ package DreadnoughtRequirements {
             'standard' = "Display Standard";
             volume = "1";
             clause = "Clause 5: Multi-Output Tile Clipping";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006'> WindowManagerProtocol {
+        doc /* The display server shall delegate window layout policy to one separate authenticated window manager process. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Window Manager Protocol";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006-01'> ExclusiveWmSession :> WindowManagerProtocol {
+        doc /* The display server shall grant window management control to at most one badge-authenticated window manager session. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Exclusive WM Session";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006-02'> MonotonicLayoutTransactions :> WindowManagerProtocol {
+        doc /* The window manager shall commit layout and focus updates asynchronously using monotonically increasing transaction serials. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Layout Transactions";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006-03'> ConfigureAckNegotiation :> WindowManagerProtocol {
+        doc /* The protocol shall pair each surface resize proposal with a client acknowledgement serial before latching dimensions. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Configure-Ack Negotiation";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006-04'> ContiguousOutputLayout :> WindowManagerProtocol {
+        doc /* The output layout manager shall arrange active monitors into a contiguous non-overlapping desktop coordinate graph. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Output Coordinate Graph";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-006-05'> DisconnectedOutputEvacuation :> WindowManagerProtocol {
+        doc /* The window manager shall migrate workspaces and surfaces from a disconnected monitor onto an active surviving output. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 6: Output Evacuation";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007'> WorkspaceAndDecorationPolicy {
+        doc /* The window manager shall organise client surfaces across hybrid workspaces with server-side window decorations. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Workspace and Decoration Policy";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007-01'> HybridTilingAndFloating :> WorkspaceAndDecorationPolicy {
+        doc /* The workspace layout engine shall partition tiled surfaces deterministically while maintaining an ordered floating surface layer. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Hybrid Workspaces";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007-02'> IndependentMonitorWorkspaces :> WorkspaceAndDecorationPolicy {
+        doc /* The workspace router shall switch active workspaces independently on each connected monitor without disturbing other outputs. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Per-Monitor Workspaces";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007-03'> DeterministicPlacementPolicy :> WorkspaceAndDecorationPolicy {
+        doc /* The placement policy shall reject unprivileged client global coordinate requests while restoring saved workspace placements deterministically. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Placement Policy";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007-04'> ResponsiveServerDecorations :> WorkspaceAndDecorationPolicy {
+        doc /* The decoration renderer shall draw server-side borders and titlebar controls that remain responsive when clients freeze. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Responsive SSD Chrome";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-007-05'> DefaultSsdRoleNegotiation :> WorkspaceAndDecorationPolicy {
+        doc /* The window manager shall apply server-side decorations by default unless a surface negotiates a borderless or fullscreen role. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 7: Surface Role Policy";
             normType = "shall";
             uri = "docs/display-standard.md";
         }

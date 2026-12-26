@@ -45,8 +45,12 @@ package DreadnoughtArchitecture {
         doc /* Swapchain buffer leases, off-screen dirty-tile compositor, VBlank scheduler, resize latch, output clocks, and multi-output clipper. */
     }
 
+    part def WmModule {
+        doc /* Exclusive WM session authority, monotonic layout transactions, configure negotiation, output graph, workspaces, placement, and SSD chrome. */
+    }
+
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, driver, and compositor modules. */
+        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, driver, compositor, and wm modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
         part colour : ColourModule;
@@ -55,6 +59,7 @@ package DreadnoughtArchitecture {
         part transport : TransportModule;
         part driver : DriverModule;
         part compositor : CompositorModule;
+        part wm : WmModule;
     }
 
     part dreadnoughtPhase001 : DreadnoughtPhase001System;

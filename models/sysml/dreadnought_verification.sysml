@@ -1,5 +1,5 @@
 package DreadnoughtVerification {
-    doc /* Formal verification traces linking Phase 001 through Phase 005 requirements to headers, proofs, and tests. */
+    doc /* Formal verification traces linking Phase 001 through Phase 006 requirements to headers, proofs, and tests. */
     private import VanguardNormative::*;
 
     verification def VerifyColourManagement {
@@ -616,6 +616,200 @@ package DreadnoughtVerification {
             runtimeTest = "tests/host/TestPhase005Compositor.cpp";
             testCategories = "unit, integration, system, fuzz, coverage";
             testTargets = "unit_compositor, integration_tearfree_multimonitor, system_vblank_notearing, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyWindowManagerProtocol {
+        doc /* Parent trace covering exclusive WM session authority, transactions, configure negotiation, and monitor evacuation. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/WmSessionAuthority.hpp, include/dreadnought/wm/LayoutTransaction.hpp, include/dreadnought/wm/ConfigureNegotiator.hpp, include/dreadnought/wm/OutputLayoutGraph.hpp, include/dreadnought/wm/OutputEvacuation.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, system, performance, security, resilience";
+            testTargets = "unit_wm, integration_wm_compositor, system_multimonitor_wm, performance_wm_layout, security_wm_authority, resilience_wm_evacuation";
+        }
+    }
+
+    verification def VerifyExclusiveWmSession {
+        doc /* Verifies badge-authenticated single-session window manager attachment. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006-01";
+            parentRequirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/WmSessionAuthority.hpp";
+            smtProof = "verification/smt/REQ-DS-006-01.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_wm, security_wm_authority, resilience_wm_evacuation, coverage_gcov";
+        }
+    }
+
+    verification def VerifyMonotonicLayoutTransactions {
+        doc /* Verifies asynchronous layout commits with strictly increasing transaction serials. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006-02";
+            parentRequirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/LayoutTransaction.hpp";
+            smtProof = "verification/smt/REQ-DS-006-02.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, performance, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, performance_wm_layout, coverage_gcov";
+        }
+    }
+
+    verification def VerifyConfigureAckNegotiation {
+        doc /* Verifies configure-ack serial pairing before latching resized surface dimensions. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006-03";
+            parentRequirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/ConfigureNegotiator.hpp";
+            smtProof = "verification/smt/REQ-DS-006-03.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, coverage_gcov";
+        }
+    }
+
+    verification def VerifyContiguousOutputLayout {
+        doc /* Verifies contiguous non-overlapping desktop monitor coordinate graphs. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006-04";
+            parentRequirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/OutputLayoutGraph.hpp";
+            smtProof = "verification/smt/REQ-DS-006-04.py";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, resilience, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, coverage_gcov";
+        }
+    }
+
+    verification def VerifyDisconnectedOutputEvacuation {
+        doc /* Verifies evacuation of workspaces and surfaces from disconnected monitors. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-006-05";
+            parentRequirementId = "REQ-DS-006";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/OutputEvacuation.hpp";
+            smtProof = "verification/smt/REQ-DS-006-05.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, resilience, system, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, system_multimonitor_wm, coverage_gcov";
+        }
+    }
+
+    verification def VerifyWorkspaceAndDecorationPolicy {
+        doc /* Parent trace covering hybrid workspaces, placement policy, and server-side decorations. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/HybridWorkspaceTree.hpp, include/dreadnought/wm/MonitorWorkspaceMap.hpp, include/dreadnought/wm/PlacementPolicy.hpp, include/dreadnought/wm/SsdRenderer.hpp, include/dreadnought/wm/SurfaceRolePolicy.hpp";
+            bmcProof = "verification/bmc/HybridWorkspaceTreeBmc.cpp";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, system, performance, security, resilience";
+            testTargets = "unit_wm, integration_wm_compositor, system_multimonitor_wm, performance_wm_layout, security_wm_authority, resilience_wm_evacuation";
+        }
+    }
+
+    verification def VerifyHybridTilingAndFloating {
+        doc /* Verifies deterministic binary split tiling and ordered floating layers. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007-01";
+            parentRequirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/HybridWorkspaceTree.hpp";
+            bmcProof = "verification/bmc/HybridWorkspaceTreeBmc.cpp";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, performance, fuzz, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, performance_wm_layout, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyIndependentMonitorWorkspaces {
+        doc /* Verifies independent per-monitor active workspace switching. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007-02";
+            parentRequirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/MonitorWorkspaceMap.hpp";
+            smtProof = "verification/smt/REQ-DS-007-02.py";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, system, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, system_multimonitor_wm, coverage_gcov";
+        }
+    }
+
+    verification def VerifyDeterministicPlacementPolicy {
+        doc /* Verifies denial of unprivileged client global warps and saved placement restoration. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007-03";
+            parentRequirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/PlacementPolicy.hpp";
+            smtProof = "verification/smt/REQ-DS-007-03.py";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, security, integration, coverage";
+            testTargets = "unit_wm, security_wm_authority, integration_wm_compositor, coverage_gcov";
+        }
+    }
+
+    verification def VerifyResponsiveServerDecorations {
+        doc /* Verifies responsive server-side decoration rendering and hit-testing when clients freeze. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007-04";
+            parentRequirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/SsdRenderer.hpp";
+            smtProof = "verification/smt/REQ-DS-007-04.py";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, resilience, system, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, system_multimonitor_wm, coverage_gcov";
+        }
+    }
+
+    verification def VerifyDefaultSsdRoleNegotiation {
+        doc /* Verifies default server-side decoration policy unless exempt roles negotiate cleanly. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-007-05";
+            parentRequirementId = "REQ-DS-007";
+            subsystem = "Wm";
+            status = "verified";
+            targetPhase = "Phase 6";
+            component = "include/dreadnought/wm/SurfaceRolePolicy.hpp";
+            smtProof = "verification/smt/REQ-DS-007-05.py";
+            runtimeTest = "tests/host/TestPhase006Wm.cpp";
+            testCategories = "unit, integration, security, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, security_wm_authority, coverage_gcov";
         }
     }
 }

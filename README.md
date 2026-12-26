@@ -38,7 +38,7 @@ See [PLAN.md](PLAN.md) for the complete `8`-region, `9`-parent, `53`-leaf requir
 | `003` | Bounded `IPC` transport, multi-region buffers, and tile damage | `COMPLETED` |
 | `004` | Colour management, linear blending, and per-output calibration | `COMPLETED` |
 | `005` | Tear-free atomic presentation, swapchain leases, and multi-output `VBlank` | `COMPLETED` |
-| `006` | Split-process window manager, multi-monitor workspaces, hybrid layout, and `SSD` chrome | `PLANNED` |
+| `006` | Split-process window manager, multi-monitor workspaces, hybrid layout, and `SSD` chrome | `COMPLETED` |
 | `007` | Crash-isolated supervision and hot-swap `WM` continuity | `PLANNED` |
 | `008` | Accessibility, operator diagnostics, conformance suite, and zero-waiver release | `PLANNED` |
 

@@ -38,6 +38,11 @@ target_link_libraries(dreadnought_phase005_tests PRIVATE dreadnought GTest::gtes
 target_compile_options(dreadnought_phase005_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME unit_phase005_compositor COMMAND dreadnought_phase005_tests)
 
+add_executable(dreadnought_phase006_tests tests/host/TestPhase006Wm.cpp)
+target_link_libraries(dreadnought_phase006_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase006_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase006_wm COMMAND dreadnought_phase006_tests)
+
 add_test(
     NAME idl_bindings_check
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_bindings.py" --check

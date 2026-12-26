@@ -111,7 +111,7 @@ project_roots = ["include"]
 
 [[doxygen.ast_profiles]]
 name = "phase001"
-umbrella_header_dirs = ["include/dreadnought/proto", "include/dreadnought/colour", "include/dreadnought/isolation", "include/dreadnought/calibrator", "include/dreadnought/transport", "include/dreadnought/driver", "include/dreadnought/compositor"]
+umbrella_header_dirs = ["include/dreadnought/proto", "include/dreadnought/colour", "include/dreadnought/isolation", "include/dreadnought/calibrator", "include/dreadnought/transport", "include/dreadnought/driver", "include/dreadnought/compositor", "include/dreadnought/wm"]
 flags = ["-std=c++23", "-I{source_root}/include"]
 
 [ste100]
@@ -211,6 +211,12 @@ sources = ["tests/host/TestPhase005Compositor.cpp"]
 libs = ["-lgtest", "-lgtest_main", "-lpthread"]
 flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
 
+[[sanitisers.test_suites]]
+name = "dreadnought_phase006_asan"
+sources = ["tests/host/TestPhase006Wm.cpp"]
+libs = ["-lgtest", "-lgtest_main", "-lpthread"]
+flags = ["-std=c++23", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+
 [[sanitisers.fuzz_targets]]
 name = "fuzz_idl_wire"
 source = "tests/fuzz/FuzzIdlWire.cpp"
@@ -240,6 +246,12 @@ name = "fuzz_compositor"
 source = "tests/fuzz/FuzzCompositor.cpp"
 flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=19", "-timeout=5"]
+
+[[sanitisers.fuzz_targets]]
+name = "fuzz_wm"
+source = "tests/fuzz/FuzzWm.cpp"
+flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
+run_args = ["-runs=5000", "-max_len=128", "-seed=23", "-timeout=5"]
 
 [testing]
 profile = "full"
@@ -459,6 +471,56 @@ id = "resilience_hung_resize_matte"
 category = "resilience"
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase005_tests", "--gtest_filter=*Phase005Fault*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "unit_wm"
+category = "unit"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Unit*"]
+stdout_regex = "\\[  PASSED  \\] 5 tests\\."
+tests_run = 5
+
+[[testing.gates]]
+id = "integration_wm_compositor"
+category = "integration"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Integration*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "system_multimonitor_wm"
+category = "system"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006System*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "performance_wm_layout"
+category = "performance"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Perf*"]
+stdout_regex = "\\[  PASSED  \\] 1 test\\."
+tests_run = 1
+max_wall_s = 10.0
+max_rss_kb = 64000
+
+[[testing.gates]]
+id = "security_wm_authority"
+category = "security"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Security*"]
+stdout_regex = "\\[  PASSED  \\] 2 tests\\."
+tests_run = 2
+
+[[testing.gates]]
+id = "resilience_wm_evacuation"
+category = "resilience"
+driver = "command"
+cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
 tests_run = 2
 
