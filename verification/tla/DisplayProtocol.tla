@@ -3,8 +3,9 @@
 \* Phase 002 client isolation, exclusive focus, and brokered global shortcuts,
 \* Phase 003 single batched IPC frame commit per surface per frame,
 \* Phase 004 colour spaces, post-compositing calibration, and live table overrides,
-\* Phase 005 swapchain buffer leases, VBlank-only flips, and resize co-latching, and
-\* Phase 006 exclusive WM session, monotonic serials, and monitor evacuation.
+\* Phase 005 swapchain buffer leases, VBlank-only flips, and resize co-latching,
+\* Phase 006 exclusive WM session, monotonic serials, and monitor evacuation, and
+\* Phase 007 crash-isolated supervision, WM disconnect survival, and snapshot adoption.
 
 EXTENDS FiniteSets, Naturals, Sequences
 
@@ -34,18 +35,21 @@ VARIABLES
     latchedClientGen,   \* Latched client resize or matte generation (0 or 1)
     wmOwner,            \* Active authenticated WM session ("none" or "wm")
     wmSerial,           \* Monotonic WM layout transaction serial (0 or 1)
-    evacuatedClean      \* True when zero surfaces stay stranded after output removal
+    evacuatedClean,     \* True when zero surfaces stay stranded after output removal
+    wmRestartGen,       \* Supervised WM restart generation (0 or 1)
+    wmSnapshotSynced    \* True after atomic topology and surface snapshot adoption
 
 vars == <<connected, generation, events, surfOwner, creatorHistory, surfColour,
           focused, shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
           frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader,
           leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-          wmOwner, wmSerial, evacuatedClean>>
+          wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 EventKinds == {"connected", "removed"}
 ColourSpaces == {"srgb", "p3"}
 CalibratorService == "displaycal"
 WmService == "wm"
+SupervisorService == "init"
 FrameStages == {"idle", "recording", "committed", "calibrated", "scanned"}
 LeaseStates == {"ClientWritable", "CompositorLocked", "ScanoutLocked"}
 ResizePhases == {"steady", "proposed", "acked"}
@@ -79,6 +83,8 @@ TypeOK ==
     /\ wmOwner \in {"none", WmService}
     /\ wmSerial \in {0, 1}
     /\ evacuatedClean \in BOOLEAN
+    /\ wmRestartGen \in {0, 1}
+    /\ wmSnapshotSynced \in BOOLEAN
 
 Init ==
     /\ connected = {}
@@ -105,6 +111,8 @@ Init ==
     /\ wmOwner = "none"
     /\ wmSerial = 0
     /\ evacuatedClean = TRUE
+    /\ wmRestartGen = 0
+    /\ wmSnapshotSynced = FALSE
 
 ConnectOutput(o) ==
     /\ o \in Outputs
@@ -118,7 +126,7 @@ ConnectOutput(o) ==
                    shortcutIsSystem, lastRawTarget, lastShortcutTarget, frameStage,
                    frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 RemoveOutput(o) ==
     /\ o \in connected
@@ -131,7 +139,7 @@ RemoveOutput(o) ==
                    shortcutIsSystem, lastRawTarget, lastShortcutTarget, frameStage,
                    frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial>>
+                   wmOwner, wmSerial, wmRestartGen, wmSnapshotSynced>>
 
 ConsumeEvent ==
     /\ Len(events) > 0
@@ -140,7 +148,7 @@ ConsumeEvent ==
                    shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
                    frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 CreateSurface(c, s) ==
     /\ surfOwner[s] = "none"
@@ -152,7 +160,7 @@ CreateSurface(c, s) ==
                    lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 AssignSurfaceColour(c, s, cs) ==
     /\ surfOwner[s] = c
@@ -164,7 +172,7 @@ AssignSurfaceColour(c, s, cs) ==
                    shortcutOwner, shortcutIsSystem, lastRawTarget, lastShortcutTarget,
                    frameStage, frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 FocusSurface(s) ==
     /\ surfOwner[s] # "none"
@@ -175,7 +183,7 @@ FocusSurface(s) ==
                    shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 DeliverRawInput ==
     /\ focused # "none"
@@ -185,7 +193,7 @@ DeliverRawInput ==
                    focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 RegisterClientShortcut(c, k) ==
     /\ shortcutOwner[k] = "none"
@@ -195,7 +203,7 @@ RegisterClientShortcut(c, k) ==
                    focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 RegisterSystemShortcut(c, k) ==
     /\ (shortcutOwner[k] = "none") \/ (~shortcutIsSystem[k])
@@ -205,7 +213,7 @@ RegisterSystemShortcut(c, k) ==
                    focused, lastRawTarget, lastShortcutTarget, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 TriggerShortcut(k) ==
     /\ shortcutOwner[k] # "none"
@@ -215,7 +223,7 @@ TriggerShortcut(k) ==
                    focused, shortcutOwner, shortcutIsSystem, frameStage, frameIpcMsgs,
                    calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 RecordDrawCommand(s) ==
     /\ surfOwner[s] # "none"
@@ -226,7 +234,7 @@ RecordDrawCommand(s) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 CommitFrameBatch(s) ==
     /\ surfOwner[s] # "none"
@@ -243,7 +251,7 @@ CommitFrameBatch(s) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, calTableGen, calLastLoader,
                    resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 CalibrateCommittedFrame(s) ==
     /\ surfOwner[s] # "none"
@@ -256,7 +264,7 @@ CalibrateCommittedFrame(s) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameIpcMsgs, calTableGen, calLastLoader,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 VBlankAtomicFlip(o, s) ==
     /\ o \in connected
@@ -270,7 +278,7 @@ VBlankAtomicFlip(o, s) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameIpcMsgs, calDone, calTableGen, calLastLoader,
                    resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 RetireOnVBlank(s) ==
     /\ frameStage[s] = "scanned"
@@ -284,7 +292,7 @@ RetireOnVBlank(s) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, calTableGen, calLastLoader,
                    resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 LoadCalibrationLive(actor, o) ==
     /\ actor = CalibratorService
@@ -297,33 +305,75 @@ LoadCalibrationLive(actor, o) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone,
                    leaseState, flippedAtVBlank, resizePhase, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 AttachWindowManager(actor) ==
     /\ actor = WmService
     /\ wmOwner = "none"
+    /\ wmRestartGen = 0
     /\ \A o \in Outputs : calTableGen[o] = 1
     /\ wmOwner' = WmService
+    /\ wmSnapshotSynced' = TRUE
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
                    calLastLoader, leaseState, flippedAtVBlank, resizePhase,
-                   latchedSsdGen, latchedClientGen, wmSerial, evacuatedClean>>
+                   latchedSsdGen, latchedClientGen, wmSerial, evacuatedClean, wmRestartGen>>
 
 DetachWindowManager ==
     /\ wmOwner = WmService
     /\ resizePhase = "steady"
     /\ \A o \in Outputs : calTableGen[o] = 1
     /\ wmOwner' = "none"
+    /\ wmSnapshotSynced' = FALSE
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
+                   calLastLoader, leaseState, flippedAtVBlank, resizePhase,
+                   latchedSsdGen, latchedClientGen, wmSerial, evacuatedClean, wmRestartGen>>
+
+WmDisconnect ==
+    /\ wmOwner = WmService
+    /\ resizePhase \in {"steady", "proposed"}
+    /\ \A o \in Outputs : calTableGen[o] = 1
+    /\ wmOwner' = "none"
+    /\ wmSnapshotSynced' = FALSE
+    /\ resizePhase' = "steady"
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
+                   calLastLoader, leaseState, flippedAtVBlank,
+                   latchedSsdGen, latchedClientGen, wmSerial, evacuatedClean, wmRestartGen>>
+
+SupervisorRestart(actor) ==
+    /\ actor = SupervisorService
+    /\ wmOwner = "none"
+    /\ wmRestartGen = 0
+    /\ \A o \in Outputs : calTableGen[o] = 1
+    /\ wmOwner' = WmService
+    /\ wmRestartGen' = 1
+    /\ wmSnapshotSynced' = FALSE
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
                    calLastLoader, leaseState, flippedAtVBlank, resizePhase,
                    latchedSsdGen, latchedClientGen, wmSerial, evacuatedClean>>
 
+SnapshotReconcile ==
+    /\ wmOwner = WmService
+    /\ wmSnapshotSynced = FALSE
+    /\ \A o \in Outputs : calTableGen[o] = 1
+    /\ wmSnapshotSynced' = TRUE
+    /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
+                   focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
+                   lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
+                   calLastLoader, leaseState, flippedAtVBlank, resizePhase,
+                   latchedSsdGen, latchedClientGen, wmOwner, wmSerial, evacuatedClean, wmRestartGen>>
+
 CommitLayoutTransaction(actor, nextSerial) ==
     /\ actor = WmService
     /\ wmOwner = WmService
+    /\ wmSnapshotSynced = TRUE
     /\ nextSerial = wmSerial + 1
     /\ wmSerial < 1
     /\ \A o \in Outputs : calTableGen[o] = 1
@@ -332,10 +382,12 @@ CommitLayoutTransaction(actor, nextSerial) ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
                    calLastLoader, leaseState, flippedAtVBlank, resizePhase,
-                   latchedSsdGen, latchedClientGen, wmOwner, evacuatedClean>>
+                   latchedSsdGen, latchedClientGen, wmOwner, evacuatedClean,
+                   wmRestartGen, wmSnapshotSynced>>
 
 ProposeResize ==
     /\ wmOwner = WmService
+    /\ wmSnapshotSynced = TRUE
     /\ focused # "none"
     /\ \A o \in Outputs : calTableGen[o] = 1
     /\ resizePhase = "steady"
@@ -345,7 +397,7 @@ ProposeResize ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
                    calLastLoader, leaseState, flippedAtVBlank, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 AckResize ==
     /\ resizePhase = "proposed"
@@ -354,7 +406,7 @@ AckResize ==
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
                    calLastLoader, leaseState, flippedAtVBlank, latchedSsdGen, latchedClientGen,
-                   wmOwner, wmSerial, evacuatedClean>>
+                   wmOwner, wmSerial, evacuatedClean, wmRestartGen, wmSnapshotSynced>>
 
 CoLatchResizeOrGraceMatte ==
     /\ resizePhase \in {"proposed", "acked"}
@@ -364,7 +416,8 @@ CoLatchResizeOrGraceMatte ==
     /\ UNCHANGED <<connected, generation, events, surfOwner, creatorHistory, surfColour,
                    focused, shortcutOwner, shortcutIsSystem, lastRawTarget,
                    lastShortcutTarget, frameStage, frameIpcMsgs, calDone, calTableGen,
-                   calLastLoader, leaseState, flippedAtVBlank, wmOwner, wmSerial, evacuatedClean>>
+                   calLastLoader, leaseState, flippedAtVBlank, wmOwner, wmSerial, evacuatedClean,
+                   wmRestartGen, wmSnapshotSynced>>
 
 Next ==
     \/ \E o \in Outputs : ConnectOutput(o)
@@ -385,6 +438,9 @@ Next ==
     \/ \E o \in Outputs : LoadCalibrationLive(CalibratorService, o)
     \/ AttachWindowManager(WmService)
     \/ DetachWindowManager
+    \/ WmDisconnect
+    \/ SupervisorRestart(SupervisorService)
+    \/ SnapshotReconcile
     \/ CommitLayoutTransaction(WmService, wmSerial + 1)
     \/ ProposeResize
     \/ AckResize
@@ -461,9 +517,19 @@ LayoutSerialMonotonic ==
 OutputDisconnectLeavesZeroStrandedSurfaces ==
     evacuatedClean = TRUE
 
+SupervisedRestartBounded ==
+    (wmRestartGen \in {0, 1}) /\ (wmSnapshotSynced => (wmOwner = WmService))
+
+DisconnectedWmClearsOrphanResizeAndPreservesClients ==
+    /\ ((wmOwner = "none") => (resizePhase = "steady"))
+    /\ \A s \in Surfaces : (creatorHistory[s] # "none") => (surfOwner[s] = creatorHistory[s])
+
+ReplacementWmRequiresSnapshotBeforeControl ==
+    (resizePhase # "steady") => (wmOwner = WmService /\ wmSnapshotSynced)
+
 StateBound ==
     /\ \A o \in Outputs : (generation[o] <= 1) /\ (calTableGen[o] <= 2)
-    /\ ((wmOwner # "none") \/ (wmSerial > 0) \/ (resizePhase # "steady") \/ (latchedSsdGen > 0))
+    /\ ((wmOwner # "none") \/ (wmSerial > 0) \/ (wmRestartGen > 0) \/ (resizePhase # "steady") \/ (latchedSsdGen > 0))
         => ((Len(events) <= 1)
             /\ (\A o \in Outputs : calTableGen[o] = 1)
             /\ (\A k \in Chords : shortcutOwner[k] = "none"))

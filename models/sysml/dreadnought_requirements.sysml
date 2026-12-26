@@ -1,5 +1,5 @@
 package DreadnoughtRequirements {
-    doc /* Normative Phase 001 through Phase 006 requirements for the Dreadnought display protocol standard. */
+    doc /* Normative Phase 001 through Phase 007 requirements for the Dreadnought display protocol standard. */
     private import VanguardNormative::*;
 
     requirement def <'REQ-DS-001'> ColourManagement {
@@ -547,6 +547,72 @@ package DreadnoughtRequirements {
             'standard' = "Display Standard";
             volume = "1";
             clause = "Clause 7: Surface Role Policy";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008'> SupervisionAndContinuity {
+        doc /* The display stack shall isolate service restarts so client windows survive window manager replacements. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Supervision and Continuity";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008-01'> SupervisedBackoffRestarts :> SupervisionAndContinuity {
+        doc /* The service supervisor adapter shall restart display, window manager, and calibrator processes using badge authentication and bounded exponential backoff. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Supervised Backoff Restarts";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008-02'> WmDisconnectSurfaceSurvival :> SupervisionAndContinuity {
+        doc /* The display server shall preserve active client capability descriptors, shared buffers, and last-latched geometry when the window manager disconnects. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Client Session Survival";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008-03'> OrphanProposalCancellation :> SupervisionAndContinuity {
+        doc /* The display server shall cancel unacknowledged resize proposals from a disconnected window manager while keeping focus on a valid surface. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Orphan Proposal Cleanup";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008-04'> ReplacementWmSnapshot :> SupervisionAndContinuity {
+        doc /* The display server shall transmit an atomic topology and surface state snapshot when a replacement window manager authenticates. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Replacement WM Snapshot";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-008-05'> CalibrationTableRetention :> SupervisionAndContinuity {
+        doc /* The display server shall retain the last committed per-output calibration tables across calibration service disconnects or restarts. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 8: Calibration Table Retention";
             normType = "shall";
             uri = "docs/display-standard.md";
         }

@@ -49,8 +49,12 @@ package DreadnoughtArchitecture {
         doc /* Exclusive WM session authority, monotonic layout transactions, configure negotiation, output graph, workspaces, placement, and SSD chrome. */
     }
 
+    part def SupervisionModule {
+        doc /* Badge-authenticated service supervision, bounded backoff restarts, client session survival, orphan cleanup, WM snapshot handshakes, and calibration retention. */
+    }
+
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, driver, compositor, and wm modules. */
+        doc /* Top-level composition wiring the architecture DAG and all active Phase 001 through Phase 007 Dreadnought modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
         part colour : ColourModule;
@@ -60,6 +64,7 @@ package DreadnoughtArchitecture {
         part driver : DriverModule;
         part compositor : CompositorModule;
         part wm : WmModule;
+        part supervision : SupervisionModule;
     }
 
     part dreadnoughtPhase001 : DreadnoughtPhase001System;

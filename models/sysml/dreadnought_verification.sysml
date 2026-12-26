@@ -1,5 +1,5 @@
 package DreadnoughtVerification {
-    doc /* Formal verification traces linking Phase 001 through Phase 006 requirements to headers, proofs, and tests. */
+    doc /* Formal verification traces linking Phase 001 through Phase 007 requirements to headers, proofs, and tests. */
     private import VanguardNormative::*;
 
     verification def VerifyColourManagement {
@@ -810,6 +810,104 @@ package DreadnoughtVerification {
             runtimeTest = "tests/host/TestPhase006Wm.cpp";
             testCategories = "unit, integration, security, coverage";
             testTargets = "unit_wm, integration_wm_compositor, security_wm_authority, coverage_gcov";
+        }
+    }
+
+    verification def VerifySupervisionAndContinuity {
+        doc /* Parent trace covering supervised restarts, session survival, orphan cleanup, snapshots, and calibration retention. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/DisplaySupervisor.hpp, include/dreadnought/supervision/SessionSurvivalTable.hpp, include/dreadnought/supervision/OrphanTransactionCleaner.hpp, include/dreadnought/supervision/WmSnapshotHandshake.hpp, include/dreadnought/supervision/CalibrationRetentionGuard.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, integration, system, security, resilience";
+            testTargets = "unit_supervision, integration_wm_hotswap, system_wm_crash_survival, security_supervisor_auth, resilience_supervision_restarts";
+        }
+    }
+
+    verification def VerifySupervisedBackoffRestarts {
+        doc /* Verifies badge-authenticated service restarts using bounded exponential backoff. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008-01";
+            parentRequirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/DisplaySupervisor.hpp";
+            smtProof = "verification/smt/REQ-DS-008-01.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_supervision, security_supervisor_auth, resilience_supervision_restarts, coverage_gcov";
+        }
+    }
+
+    verification def VerifyWmDisconnectSurfaceSurvival {
+        doc /* Verifies preservation of client capabilities, buffers, and latched geometry across WM disconnects. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008-02";
+            parentRequirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/SessionSurvivalTable.hpp";
+            smtProof = "verification/smt/REQ-DS-008-02.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, resilience, system, coverage";
+            testTargets = "unit_supervision, resilience_supervision_restarts, system_wm_crash_survival, coverage_gcov";
+        }
+    }
+
+    verification def VerifyOrphanProposalCancellation {
+        doc /* Verifies cancellation of orphan resize proposals and safe focus re-anchoring after WM exits. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008-03";
+            parentRequirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/OrphanTransactionCleaner.hpp";
+            bmcProof = "verification/bmc/OrphanTransactionCleanerBmc.cpp";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, integration, resilience, fuzz, coverage";
+            testTargets = "unit_supervision, integration_wm_hotswap, resilience_supervision_restarts, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyReplacementWmSnapshot {
+        doc /* Verifies atomic topology and surface snapshot transmission when replacement WM sessions authenticate. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008-04";
+            parentRequirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/WmSnapshotHandshake.hpp";
+            smtProof = "verification/smt/REQ-DS-008-04.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, integration, resilience, system, coverage";
+            testTargets = "unit_supervision, integration_wm_hotswap, resilience_supervision_restarts, system_wm_crash_survival, coverage_gcov";
+        }
+    }
+
+    verification def VerifyCalibrationTableRetention {
+        doc /* Verifies retention of committed per-output calibration tables across calibrator restarts. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-008-05";
+            parentRequirementId = "REQ-DS-008";
+            subsystem = "Supervision";
+            status = "verified";
+            targetPhase = "Phase 7";
+            component = "include/dreadnought/supervision/CalibrationRetentionGuard.hpp";
+            smtProof = "verification/smt/REQ-DS-008-05.py";
+            runtimeTest = "tests/host/TestPhase007Supervision.cpp";
+            testCategories = "unit, resilience, coverage";
+            testTargets = "unit_supervision, resilience_supervision_restarts, coverage_gcov";
         }
     }
 }
