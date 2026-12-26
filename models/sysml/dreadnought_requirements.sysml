@@ -1,5 +1,5 @@
 package DreadnoughtRequirements {
-    doc /* Normative Phase 001 through Phase 007 requirements for the Dreadnought display protocol standard. */
+    doc /* Complete normative requirements for all eight phases of the Dreadnought display protocol standard. */
     private import VanguardNormative::*;
 
     requirement def <'REQ-DS-001'> ColourManagement {
@@ -310,6 +310,17 @@ package DreadnoughtRequirements {
         }
     }
 
+    requirement def <'REQ-DS-004-04'> ConformanceSuite :> VerifiableArchitecture {
+        doc /* The project shall provide a conformance test suite for independent implementations. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 4: Conformance Suite";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
     requirement def <'REQ-DS-004-05'> WireScaleAndCoordinateBounds :> VerifiableArchitecture {
         doc /* The wire schema shall encode 32-bit pixel coordinates and per-output milli-scale density factors in fixed-size messages. */
         @NormativeRef {
@@ -613,6 +624,61 @@ package DreadnoughtRequirements {
             'standard' = "Display Standard";
             volume = "1";
             clause = "Clause 8: Calibration Table Retention";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-009'> AccessibilityAndUsability {
+        doc /* The display stack shall provide accessible keyboard operation, semantic inspection, and deterministic operator diagnostics. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 9: Accessibility and Operator Usability";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-009-01'> KeyboardOnlyNavigation :> AccessibilityAndUsability {
+        doc /* The window manager shall execute focus traversal, workspace switching, surface movement, and resizing through keyboard commands without pointer input. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 9: Keyboard-Only Navigation";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-009-02'> HighContrastZeroAnimationTheme :> AccessibilityAndUsability {
+        doc /* The decoration theme engine shall support high-contrast server-side borders and instant zero-animation layout transitions. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 9: High-Contrast Zero-Animation Theme";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-009-03'> SemanticAccessibilityTree :> AccessibilityAndUsability {
+        doc /* The accessibility broker shall expose surface roles, titles, and logical bounds to authorised readers without exposing pixel buffers. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 9: Semantic Surface Tree";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-009-04'> MonochromeOperatorDiagnostics :> AccessibilityAndUsability {
+        doc /* The operator control utility shall emit plain-text British English diagnostics respecting monochrome environment flags and deterministic exit codes. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 9: Operator Diagnostics";
             normType = "shall";
             uri = "docs/display-standard.md";
         }

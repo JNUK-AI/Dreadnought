@@ -1,5 +1,5 @@
 package DreadnoughtArchitecture {
-    doc /* Acyclic module DAG and Phase 001 structural architecture for Dreadnought. */
+    doc /* Complete eleven-module acyclic architecture DAG for the Dreadnought display protocol stack. */
     private import ScalarValues::*;
 
     part def ModuleDagSpec {
@@ -53,8 +53,16 @@ package DreadnoughtArchitecture {
         doc /* Badge-authenticated service supervision, bounded backoff restarts, client session survival, orphan cleanup, WM snapshot handshakes, and calibration retention. */
     }
 
+    part def A11yModule {
+        doc /* Pointer-free keyboard navigation, high-contrast zero-motion SSD themes, authorised semantic surface trees, and monochrome operator diagnostics. */
+    }
+
+    part def ConformanceModule {
+        doc /* Portable protocol, colour, isolation, transport, compositor, WM, supervision, and accessibility conformance suite runner. */
+    }
+
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring the architecture DAG and all active Phase 001 through Phase 007 Dreadnought modules. */
+        doc /* Top-level composition wiring the architecture DAG and all eleven Dreadnought modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
         part colour : ColourModule;
@@ -65,6 +73,8 @@ package DreadnoughtArchitecture {
         part compositor : CompositorModule;
         part wm : WmModule;
         part supervision : SupervisionModule;
+        part a11y : A11yModule;
+        part conformance : ConformanceModule;
     }
 
     part dreadnoughtPhase001 : DreadnoughtPhase001System;

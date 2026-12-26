@@ -73,6 +73,9 @@
     "CLUT",
     "FHD",
     "UHD",
-    "BFS"
+    "BFS",
+    "AAA",
+    "CLI",
+    "TTY"
   ]
 }

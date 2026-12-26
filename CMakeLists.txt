@@ -48,6 +48,19 @@ target_link_libraries(dreadnought_phase007_tests PRIVATE dreadnought GTest::gtes
 target_compile_options(dreadnought_phase007_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME unit_phase007_supervision COMMAND dreadnought_phase007_tests)
 
+add_executable(dreadnoughtctl apps/dreadnoughtctl.cpp)
+target_link_libraries(dreadnoughtctl PRIVATE dreadnought)
+target_compile_options(dreadnoughtctl PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(displayconf apps/displayconf.cpp)
+target_link_libraries(displayconf PRIVATE dreadnought)
+target_compile_options(displayconf PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+
+add_executable(dreadnought_phase008_tests tests/host/TestPhase008Release.cpp)
+target_link_libraries(dreadnought_phase008_tests PRIVATE dreadnought GTest::gtest GTest::gtest_main)
+target_compile_options(dreadnought_phase008_tests PRIVATE -O2 -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME unit_phase008_release COMMAND dreadnought_phase008_tests)
+
 add_test(
     NAME idl_bindings_check
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_bindings.py" --check

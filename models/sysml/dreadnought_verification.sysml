@@ -1,5 +1,5 @@
 package DreadnoughtVerification {
-    doc /* Formal verification traces linking Phase 001 through Phase 007 requirements to headers, proofs, and tests. */
+    doc /* Complete formal verification traces linking all Dreadnought requirements to headers, proofs, and zero-waiver gates. */
     private import VanguardNormative::*;
 
     verification def VerifyColourManagement {
@@ -400,7 +400,7 @@ package DreadnoughtVerification {
             subsystem = "Architecture";
             status = "verified";
             targetPhase = "Phase 1";
-            component = "include/dreadnought/driver/FramebufferDriver.hpp, include/dreadnought/proto/IdlSchema.hpp, include/dreadnought/proto/Bindings.hpp, include/dreadnought/proto/OutputGeometryWire.hpp, include/dreadnought/driver/ScanoutBackend.hpp, include/dreadnought/driver/OutputRegistry.hpp";
+            component = "include/dreadnought/driver/FramebufferDriver.hpp, include/dreadnought/proto/IdlSchema.hpp, include/dreadnought/proto/Bindings.hpp, include/dreadnought/proto/OutputGeometryWire.hpp, include/dreadnought/driver/ScanoutBackend.hpp, include/dreadnought/driver/OutputRegistry.hpp, include/dreadnought/conformance/ConformanceRunner.hpp";
             tlaModel = "verification/tla/DisplayProtocol.tla";
             runtimeTest = "tests/host/TestPhase001Foundation.cpp";
             testCategories = "unit, integration";
@@ -453,6 +453,22 @@ package DreadnoughtVerification {
             runtimeTest = "tests/host/TestPhase001Foundation.cpp";
             testCategories = "unit, integration, fuzz, coverage";
             testTargets = "unit_foundation, integration_driver_bindings, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyConformanceSuite {
+        doc /* Verifies the portable eight-domain conformance suite runner for independent implementations. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-004-04";
+            parentRequirementId = "REQ-DS-004";
+            subsystem = "Conformance";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/conformance/ConformanceRunner.hpp";
+            smtProof = "verification/smt/REQ-DS-004-04.py";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "unit, smoke, integration, system, resilience, coverage";
+            testTargets = "unit_release, smoke_displayconf, integration_a11y_conformance, system_displayconf_all, resilience_conformance_faults, coverage_gcov";
         }
     }
 
@@ -908,6 +924,86 @@ package DreadnoughtVerification {
             runtimeTest = "tests/host/TestPhase007Supervision.cpp";
             testCategories = "unit, resilience, coverage";
             testTargets = "unit_supervision, resilience_supervision_restarts, coverage_gcov";
+        }
+    }
+
+    verification def VerifyAccessibilityAndUsability {
+        doc /* Parent trace covering keyboard navigation, accessible themes, semantic trees, and operator diagnostics. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-009";
+            subsystem = "A11y";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/a11y/KeyboardNavigator.hpp, include/dreadnought/a11y/AccessibleTheme.hpp, include/dreadnought/a11y/SemanticSurfaceTree.hpp, include/dreadnought/a11y/OperatorDiagnostics.hpp";
+            bmcProof = "verification/bmc/KeyboardNavigatorBmc.cpp";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "unit, smoke, integration, system, security, usability, accessibility";
+            testTargets = "unit_release, smoke_dreadnoughtctl, integration_a11y_conformance, system_keyboard_only_workflow, security_semantic_tree, usability_dreadnoughtctl_cli, usability_operator_diagnostics, accessibility_monochrome_cli, accessibility_keyboard_theme_semantic";
+        }
+    }
+
+    verification def VerifyKeyboardOnlyNavigation {
+        doc /* Verifies pointer-free focus traversal, workspace switching, movement, and resizing. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-009-01";
+            parentRequirementId = "REQ-DS-009";
+            subsystem = "A11y";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/a11y/KeyboardNavigator.hpp";
+            smtProof = "verification/smt/REQ-DS-009-01.py";
+            bmcProof = "verification/bmc/KeyboardNavigatorBmc.cpp";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "accessibility, usability, unit, system, fuzz, coverage";
+            testTargets = "accessibility_keyboard_theme_semantic, usability_operator_diagnostics, unit_release, system_keyboard_only_workflow, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyHighContrastZeroAnimationTheme {
+        doc /* Verifies high-contrast server-side borders and instant zero-motion transitions. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-009-02";
+            parentRequirementId = "REQ-DS-009";
+            subsystem = "A11y";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/a11y/AccessibleTheme.hpp";
+            smtProof = "verification/smt/REQ-DS-009-02.py";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "accessibility, unit, integration, fuzz, coverage";
+            testTargets = "accessibility_keyboard_theme_semantic, unit_release, integration_a11y_conformance, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifySemanticAccessibilityTree {
+        doc /* Verifies authorised semantic metadata export without exposing pixel buffers. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-009-03";
+            parentRequirementId = "REQ-DS-009";
+            subsystem = "A11y";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/a11y/SemanticSurfaceTree.hpp";
+            smtProof = "verification/smt/REQ-DS-009-03.py";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "accessibility, security, unit, fuzz, coverage";
+            testTargets = "accessibility_keyboard_theme_semantic, security_semantic_tree, unit_release, fuzz_sanitisers, coverage_gcov";
+        }
+    }
+
+    verification def VerifyMonochromeOperatorDiagnostics {
+        doc /* Verifies plain-text British English operator diagnostics respecting monochrome flags and exit codes. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-009-04";
+            parentRequirementId = "REQ-DS-009";
+            subsystem = "A11y";
+            status = "verified";
+            targetPhase = "Phase 8";
+            component = "include/dreadnought/a11y/OperatorDiagnostics.hpp";
+            smtProof = "verification/smt/REQ-DS-009-04.py";
+            runtimeTest = "tests/host/TestPhase008Release.cpp";
+            testCategories = "usability, accessibility, smoke, unit, coverage";
+            testTargets = "usability_dreadnoughtctl_cli, usability_operator_diagnostics, accessibility_monochrome_cli, accessibility_keyboard_theme_semantic, smoke_dreadnoughtctl, unit_release, coverage_gcov";
         }
     }
 }

@@ -1,10 +1,10 @@
 # Trusted Computing Base (`TCB`) Assumptions
 
-This document records the minimal trusted computing base assumptions for **Dreadnought**.
+This document records the final trusted computing base audit for **Dreadnought** (`Phase 008` zero-waiver release).
 
 ## Summary
 
-`Dreadnought` adds `0 B` to the `VictoriOS` `Ring-0` kernel `TCB`. All protocol codecs, isolation registries, transport allocators, and framebuffer drivers execute in `Ring-3` userspace.
+`Dreadnought` adds `0 B` to the `VictoriOS` `Ring-0` kernel `TCB`. All eleven modules (`53` headers) and both `CLI` utilities (`dreadnoughtctl` and `displayconf`) execute strictly in `Ring-3` userspace.
 
 ## Audited `TCB` Files
 
