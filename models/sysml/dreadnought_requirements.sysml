@@ -1,5 +1,5 @@
 package DreadnoughtRequirements {
-    doc /* Normative Phase 001 through Phase 004 requirements for the Dreadnought display protocol standard. */
+    doc /* Normative Phase 001 through Phase 005 requirements for the Dreadnought display protocol standard. */
     private import VanguardNormative::*;
 
     requirement def <'REQ-DS-001'> ColourManagement {
@@ -338,6 +338,83 @@ package DreadnoughtRequirements {
             'standard' = "Display Standard";
             volume = "1";
             clause = "Clause 4: Multi-Output Registry";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005'> TearFreePresentation {
+        doc /* The display server shall present every output frame atomically without visual tearing. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Tear-Free Presentation";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-01'> SwapchainBufferLocking :> TearFreePresentation {
+        doc /* The swapchain manager shall reject client submissions referencing any buffer locked for composition or scanout. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Swapchain Buffer Leases";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-02'> OffscreenBackbufferStaging :> TearFreePresentation {
+        doc /* The compositor shall blend and calibrate dirty tiles inside an off-screen backbuffer before scanout presentation. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Off-Screen Backbuffer Staging";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-03'> VBlankAtomicFlips :> TearFreePresentation {
+        doc /* The presentation scheduler shall commit completed backbuffers only at vertical blanking boundaries without asynchronous tearing flips. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: VBlank Atomic Flips";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-04'> SynchronisedResizeCoLatch :> TearFreePresentation {
+        doc /* The compositor shall latch updated window decorations and acknowledged client resize buffers onto one shared frame. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Synchronised Resize Co-Latch";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-05'> IndependentOutputClocks :> TearFreePresentation {
+        doc /* The display server shall schedule independent backbuffers and vertical blanking clocks for each connected display output. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Per-Output VBlank Clocks";
+            normType = "shall";
+            uri = "docs/display-standard.md";
+        }
+    }
+
+    requirement def <'REQ-DS-005-06'> MultiOutputSurfaceClipping :> TearFreePresentation {
+        doc /* The compositor shall clip surfaces spanning multiple outputs into per-output dirty tiles using target output scale and calibration. */
+        @NormativeRef {
+            'standard' = "Display Standard";
+            volume = "1";
+            clause = "Clause 5: Multi-Output Tile Clipping";
             normType = "shall";
             uri = "docs/display-standard.md";
         }

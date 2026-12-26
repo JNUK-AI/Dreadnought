@@ -1,0 +1,99 @@
+#include "dreadnought/compositor/BackbufferCompositor.hpp"
+#include "dreadnought/compositor/MultiOutputClipper.hpp"
+#include "dreadnought/compositor/OutputTimeline.hpp"
+#include "dreadnought/compositor/ResizeLatch.hpp"
+#include "dreadnought/compositor/SwapchainLease.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
+{
+    if (size < 12U) {
+        return 0;
+    }
+    const uint32_t x = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8U);
+    const uint32_t y = static_cast<uint32_t>(data[2]) | (static_cast<uint32_t>(data[3]) << 8U);
+    const uint32_t w = (static_cast<uint32_t>(data[4]) | (static_cast<uint32_t>(data[5]) << 8U)) + 1U;
+    const uint32_t h = (static_cast<uint32_t>(data[6]) | (static_cast<uint32_t>(data[7]) << 8U)) + 1U;
+
+    dreadnought::compositor::MultiOutputClipper clipper { };
+    const dreadnought::compositor::OutputClipViewport vp {
+        1U,
+        dreadnought::proto::PixelRect32 { 0, 0, 1920U, 1080U },
+        3840U,
+        2160U,
+        static_cast<uint32_t>(1000U + ((static_cast<uint32_t>(data[8]) * 12U) % 3001U)),
+        1ULL,
+    };
+    dreadnought::compositor::ClippedTileBatch batch { };
+    if (dreadnought::compositor::clipSurfaceToOutput(clipper,
+            dreadnought::proto::PixelRect32 { static_cast<int32_t>(x), static_cast<int32_t>(y), w, h }, vp, batch)
+        && batch.intersects) {
+        dreadnought::proto::PixelRect32 tile { };
+        (void)dreadnought::compositor::MultiOutputClipper::tileAt(batch, data[9], tile);
+    }
+
+    dreadnought::compositor::ResizeLatch latch { };
+    (void)latch.initialiseGeometry(1ULL, 640U, 480U);
+    (void)latch.proposeResize(dreadnought::compositor::ResizeProposal {
+        2ULL,
+        static_cast<uint32_t>(data[10]) + 1U,
+        static_cast<uint32_t>(data[11]) + 1U,
+        10ULL,
+    });
+    if ((data[9] & 1U) != 0U) {
+        (void)latch.acknowledgeClientResize(2ULL);
+    }
+    (void)dreadnought::compositor::evaluateLatch(latch, static_cast<uint64_t>(data[8]) + 10ULL);
+
+    dreadnought::compositor::SwapchainLeaseTable leases { };
+    const uint32_t bufId = static_cast<uint32_t>(data[10] % 8U) + 1U;
+    (void)leases.registerBuffer(bufId);
+    (void)dreadnought::compositor::acquireForComposite(leases, bufId, 1ULL);
+    (void)dreadnought::compositor::promoteToScanout(leases, bufId);
+    (void)dreadnought::compositor::retireOnVBlank(leases, bufId, 1ULL);
+
+    dreadnought::compositor::OutputTimeline timeline { };
+    (void)timeline.configureOutput(dreadnought::compositor::OutputClockConfig { 1U, 60U, 1U, 2U }, 0ULL);
+    bool fired = false;
+    (void)dreadnought::compositor::advanceOutputClock(
+        timeline, 1U, static_cast<uint64_t>(data[11]) * 1000000ULL, fired);
+
+    std::array<uint32_t, 64U * 64U> back { };
+    std::array<uint32_t, 64U * 64U> src { };
+    src[0] = (static_cast<uint32_t>(data[0]) << 24U) | (static_cast<uint32_t>(data[1]) << 16U)
+        | (static_cast<uint32_t>(data[2]) << 8U) | static_cast<uint32_t>(data[3]);
+    std::array<dreadnought::compositor::SurfaceLayerView, 1U> layers { {
+        dreadnought::compositor::SurfaceLayerView {
+            std::span<const uint32_t>(src.data(), src.size()),
+            64U,
+            64U,
+            64U,
+            0,
+            0,
+            dreadnought::colour::PixelEncodingKind::A8R8G8B8,
+            (data[8] & 1U) != 0U,
+        },
+    } };
+    std::array<dreadnought::proto::PixelRect32, 1U> tiles { {
+        dreadnought::proto::PixelRect32 { 0, 0, 64U, 64U },
+    } };
+    dreadnought::compositor::BackbufferTarget target { 1U, std::span<uint32_t>(back.data(), back.size()), nullptr, 64U,
+        64U, 64U };
+    dreadnought::compositor::BackbufferCompositor comp { };
+    dreadnought::compositor::CompositedFrame out { };
+    const dreadnought::calibrator::CalibrationSnapshot snap { 1ULL, true,
+        dreadnought::calibrator::makeIdentityTable() };
+    (void)dreadnought::compositor::compositeDirtyTiles(comp, target,
+        dreadnought::compositor::DirtyTileBatchInput {
+            std::span<const dreadnought::compositor::SurfaceLayerView>(layers.data(), layers.size()),
+            std::span<const dreadnought::proto::PixelRect32>(tiles.data(), tiles.size()),
+            &snap,
+            1ULL,
+        },
+        out);
+    return 0;
+}

@@ -1,5 +1,5 @@
 package DreadnoughtVerification {
-    doc /* Formal verification traces linking Phase 001 through Phase 004 requirements to headers, proofs, and tests. */
+    doc /* Formal verification traces linking Phase 001 through Phase 005 requirements to headers, proofs, and tests. */
     private import VanguardNormative::*;
 
     verification def VerifyColourManagement {
@@ -502,6 +502,120 @@ package DreadnoughtVerification {
             runtimeTest = "tests/host/TestPhase001Foundation.cpp";
             testCategories = "unit, integration, resilience, coverage";
             testTargets = "unit_foundation, integration_driver_bindings, resilience_faults, coverage_gcov";
+        }
+    }
+
+    verification def VerifyTearFreePresentation {
+        doc /* Parent trace covering swapchain leases, off-screen composition, VBlank flips, and resize co-latching. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/SwapchainLease.hpp, include/dreadnought/compositor/BackbufferCompositor.hpp, include/dreadnought/compositor/VBlankScheduler.hpp, include/dreadnought/compositor/ResizeLatch.hpp, include/dreadnought/compositor/OutputTimeline.hpp, include/dreadnought/compositor/MultiOutputClipper.hpp";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, integration, system, performance, security, resilience";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, system_vblank_notearing, performance_compositor_budget, security_swapchain_lease, resilience_hung_resize_matte";
+        }
+    }
+
+    verification def VerifySwapchainBufferLocking {
+        doc /* Verifies exclusive swapchain lease locking that rejects writes to active buffers. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-01";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/SwapchainLease.hpp";
+            smtProof = "verification/smt/REQ-DS-005-01.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, security, resilience, coverage";
+            testTargets = "unit_compositor, security_swapchain_lease, resilience_hung_resize_matte, coverage_gcov";
+        }
+    }
+
+    verification def VerifyOffscreenBackbufferStaging {
+        doc /* Verifies off-screen blending and dirty-tile calibration before scanout presentation. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-02";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/BackbufferCompositor.hpp";
+            bmcProof = "verification/bmc/BackbufferCompositorBmc.cpp";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, integration, performance, coverage";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, performance_compositor_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifyVBlankAtomicFlips {
+        doc /* Verifies vertical-blanking flip scheduling with asynchronous tearing modes rejected. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-03";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/VBlankScheduler.hpp";
+            smtProof = "verification/smt/REQ-DS-005-03.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, system, performance, coverage";
+            testTargets = "unit_compositor, system_vblank_notearing, performance_compositor_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifySynchronisedResizeCoLatch {
+        doc /* Verifies atomic co-latching of decorations and acknowledged client resize buffers. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-04";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/ResizeLatch.hpp";
+            smtProof = "verification/smt/REQ-DS-005-04.py";
+            tlaModel = "verification/tla/DisplayProtocol.tla";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, integration, system, resilience, coverage";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, system_vblank_notearing, resilience_hung_resize_matte, coverage_gcov";
+        }
+    }
+
+    verification def VerifyIndependentOutputClocks {
+        doc /* Verifies independent backbuffer slots and vertical blanking clocks across outputs. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-05";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/OutputTimeline.hpp";
+            smtProof = "verification/smt/REQ-DS-005-05.py";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, integration, performance, coverage";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, performance_compositor_budget, coverage_gcov";
+        }
+    }
+
+    verification def VerifyMultiOutputSurfaceClipping {
+        doc /* Verifies multi-output clipping into scale-aware calibrated dirty tiles. */
+        @VerificationTrace {
+            requirementId = "REQ-DS-005-06";
+            parentRequirementId = "REQ-DS-005";
+            subsystem = "Compositor";
+            status = "verified";
+            targetPhase = "Phase 5";
+            component = "include/dreadnought/compositor/MultiOutputClipper.hpp";
+            bmcProof = "verification/bmc/MultiOutputClipperBmc.cpp";
+            runtimeTest = "tests/host/TestPhase005Compositor.cpp";
+            testCategories = "unit, integration, system, fuzz, coverage";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, system_vblank_notearing, fuzz_sanitisers, coverage_gcov";
         }
     }
 }

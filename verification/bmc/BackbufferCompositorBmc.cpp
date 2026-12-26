@@ -1,0 +1,92 @@
+// @esbmc-extra-flags: --unwind 3
+// @esbmc-no-irep2-adjust
+#include "dreadnought/compositor/BackbufferCompositor.hpp"
+
+#include <array>
+#include <assert.h>
+#include <stdint.h>
+
+extern "C" uint32_t __VERIFIER_nondet_uint(void);
+
+using dreadnought::calibrator::CalibrationSnapshot;
+using dreadnought::compositor::BackbufferCompositor;
+using dreadnought::compositor::BackbufferTarget;
+using dreadnought::compositor::CompositedFrame;
+using dreadnought::compositor::compositeDirtyTiles;
+using dreadnought::compositor::DirtyTileBatchInput;
+using dreadnought::compositor::SurfaceLayerView;
+using dreadnought::proto::PixelRect32;
+
+static constexpr CalibrationSnapshot kCal { };
+
+int main()
+{
+    alignas(8) std::array<uint32_t, 1U> backbuffer { 0U };
+    alignas(8) std::array<uint32_t, 1U> scanout { 0xFFAA5500U };
+    alignas(8) std::array<uint32_t, 1U> layerPx { 0xFF123456U };
+    alignas(8) std::array<SurfaceLayerView, 1U> layers { {
+        SurfaceLayerView {
+            std::span<const uint32_t>(layerPx.data(), layerPx.size()),
+            1U,
+            1U,
+            1U,
+            0,
+            0,
+            dreadnought::colour::PixelEncodingKind::A8R8G8B8,
+            true,
+        },
+    } };
+    alignas(8) std::array<PixelRect32, 1U> tiles { {
+        PixelRect32 { 0, 0, 1U, 1U },
+    } };
+
+    DirtyTileBatchInput input {
+        std::span<const SurfaceLayerView>(layers.data(), layers.size()),
+        std::span<const PixelRect32>(tiles.data(), tiles.size()),
+        &kCal,
+        1ULL,
+    };
+
+    BackbufferCompositor compositor { };
+    CompositedFrame outFrame { };
+
+    const uint32_t symBufId = __VERIFIER_nondet_uint();
+    BackbufferTarget aliasedTarget {
+        symBufId,
+        std::span<uint32_t>(backbuffer.data(), backbuffer.size()),
+        backbuffer.data(),
+        1U,
+        1U,
+        1U,
+    };
+    assert(!compositeDirtyTiles(compositor, aliasedTarget, input, outFrame));
+
+    BackbufferTarget goodTarget {
+        1U,
+        std::span<uint32_t>(backbuffer.data(), backbuffer.size()),
+        scanout.data(),
+        1U,
+        1U,
+        1U,
+    };
+    input.calibration = nullptr;
+    assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
+
+    input.calibration   = &kCal;
+    input.frameSequence = 0ULL;
+    assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
+
+    input.frameSequence = 1ULL;
+    assert(compositeDirtyTiles(compositor, goodTarget, input, outFrame));
+    assert(outFrame.offscreenStaged);
+    assert(outFrame.calibratedBeforeScanout);
+    assert(outFrame.readyForVBlankFlip);
+    assert(outFrame.tilesProcessed == 1U);
+    assert(scanout[0] == 0xFFAA5500U);
+    assert(backbuffer[0] == 0xFF000000U);
+
+#ifdef DREADNOUGHT_BMC_VACUITY_PROBE
+    __ESBMC_assert(0, "VANGUARD_VACUITY_PROBE");
+#endif
+    return 0;
+}

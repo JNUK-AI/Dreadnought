@@ -41,8 +41,12 @@ package DreadnoughtArchitecture {
         doc /* Abstract scanout contract, Ring-3 linear framebuffer driver, and output registry. */
     }
 
+    part def CompositorModule {
+        doc /* Swapchain buffer leases, off-screen dirty-tile compositor, VBlank scheduler, resize latch, output clocks, and multi-output clipper. */
+    }
+
     part def DreadnoughtPhase001System {
-        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, and driver modules. */
+        doc /* Top-level composition wiring architecture DAG, proto, colour, isolation, calibrator, transport, driver, and compositor modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
         part colour : ColourModule;
@@ -50,6 +54,7 @@ package DreadnoughtArchitecture {
         part calibrator : CalibratorModule;
         part transport : TransportModule;
         part driver : DriverModule;
+        part compositor : CompositorModule;
     }
 
     part dreadnoughtPhase001 : DreadnoughtPhase001System;

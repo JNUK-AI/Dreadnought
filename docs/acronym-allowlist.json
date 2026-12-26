@@ -70,6 +70,8 @@
     "REC",
     "EOTF",
     "OETF",
-    "CLUT"
+    "CLUT",
+    "FHD",
+    "UHD"
   ]
 }
