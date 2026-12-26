@@ -56,14 +56,108 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         std::span<const dreadnought::wm::OutputPlacement>(outputs.data(), outputCount)));
 
     dreadnought::wm::HybridWorkspaceTree tree { };
-    const size_t tiledCount = (static_cast<size_t>(data[1]) % 8U) + 1U;
-    for (size_t i = 0U; i < tiledCount; ++i) {
-        const size_t idx = (2U + i) % size;
-        const auto axis
-            = ((data[idx] & 1U) == 0U) ? dreadnought::wm::SplitAxis::Vertical : dreadnought::wm::SplitAxis::Horizontal;
-        const uint32_t ratio = 100U + (static_cast<uint32_t>(data[idx]) * 3U);
-        static_cast<void>(tree.insertTiled(static_cast<uint32_t>(i + 1U), axis, ratio));
+    dreadnought::wm::MonitorWorkspaceMap wsMap { };
+    assert(wsMap.bindMonitor(1U, 1U));
+    assert(wsMap.bindMonitor(2U, 1U));
+
+    constexpr size_t kMaxShadowSurfaces = 8U;
+    std::array<bool, kMaxShadowSurfaces> shadowTiled { };
+    std::array<bool, kMaxShadowSurfaces> shadowFloat { };
+    size_t shadowTiledCount = 0U;
+    size_t shadowFloatCount = 0U;
+    std::array<dreadnought::wm::WorkspaceId, 2U> shadowActiveWs { 1U, 1U };
+    std::array<dreadnought::wm::WorkspaceId, 2U> shadowPrevWs { 1U, 1U };
+    uint64_t shadowSwitches = 0ULL;
+
+    const size_t steps = ((size_t { data[1] } % 24U) + 1U);
+    for (size_t step = 0U; step < steps; ++step) {
+        const size_t base     = (2U + (step * 3U)) % (size - 3U);
+        const uint8_t opcode  = data[base] % 6U;
+        const size_t slotIdx  = static_cast<size_t>(data[base + 1U] % kMaxShadowSurfaces);
+        const uint32_t surfId = static_cast<uint32_t>(slotIdx + 1U);
+        const uint8_t param   = data[base + 2U];
+
+        switch (opcode) {
+        case 0U: {
+            const auto axis
+                = ((param & 1U) == 0U) ? dreadnought::wm::SplitAxis::Vertical : dreadnought::wm::SplitAxis::Horizontal;
+            const uint32_t ratio = 100U + (static_cast<uint32_t>(param) * 3U);
+            const bool inserted  = tree.insertTiled(surfId, axis, ratio);
+            assert(inserted == !shadowTiled[slotIdx]);
+            if (inserted) {
+                shadowTiled[slotIdx] = true;
+                ++shadowTiledCount;
+            }
+            break;
+        }
+        case 1U: {
+            const bool removed = tree.removeTiled(surfId);
+            assert(removed == shadowTiled[slotIdx]);
+            if (removed) {
+                shadowTiled[slotIdx] = false;
+                --shadowTiledCount;
+            }
+            break;
+        }
+        case 2U: {
+            const dreadnought::proto::PixelRect32 fBounds {
+                static_cast<int32_t>(param) * 4,
+                static_cast<int32_t>(step) * 8,
+                64U + (static_cast<uint32_t>(param & 0x3FU) * 4U),
+                48U + (static_cast<uint32_t>(param & 0x1FU) * 4U),
+            };
+            const bool inserted = tree.floatingLayer().insertFloating(surfId, fBounds);
+            assert(inserted);
+            if (!shadowFloat[slotIdx]) {
+                shadowFloat[slotIdx] = true;
+                ++shadowFloatCount;
+            }
+            break;
+        }
+        case 3U: {
+            const bool removed = tree.floatingLayer().removeFloating(surfId);
+            assert(removed == shadowFloat[slotIdx]);
+            if (removed) {
+                shadowFloat[slotIdx] = false;
+                --shadowFloatCount;
+            }
+            break;
+        }
+        case 4U: {
+            const bool raised = tree.floatingLayer().raiseToFront(surfId);
+            assert(raised == shadowFloat[slotIdx]);
+            if (raised) {
+                dreadnought::wm::FloatingEntry top { };
+                assert(tree.floatingLayer().entryAt(tree.floatingLayer().count() - 1U, top));
+                assert(top.surfaceId == surfId);
+            }
+            break;
+        }
+        default: {
+            const size_t monIdx  = static_cast<size_t>(param & 1U);
+            const uint32_t outId = static_cast<uint32_t>(monIdx + 1U);
+            const uint32_t wsId  = static_cast<uint32_t>(data[base + 1U] % 20U);
+            const bool switched  = dreadnought::wm::switchMonitorWorkspace(wsMap, outId, wsId);
+            const bool expected  = (wsId >= 1U) && (wsId <= dreadnought::wm::kMaxWorkspacesPerMonitor);
+            assert(switched == expected);
+            if (switched && (shadowActiveWs[monIdx] != wsId)) {
+                shadowPrevWs[monIdx]   = shadowActiveWs[monIdx];
+                shadowActiveWs[monIdx] = wsId;
+                ++shadowSwitches;
+            }
+            break;
+        }
+        }
+
+        assert(tree.tiledCount() == shadowTiledCount);
+        assert(tree.floatingLayer().count() == shadowFloatCount);
+        assert(wsMap.activeWorkspaceFor(1U) == shadowActiveWs[0]);
+        assert(wsMap.activeWorkspaceFor(2U) == shadowActiveWs[1]);
+        assert(wsMap.previousWorkspaceFor(1U) == shadowPrevWs[0]);
+        assert(wsMap.previousWorkspaceFor(2U) == shadowPrevWs[1]);
+        assert(wsMap.totalSwitches() == shadowSwitches);
     }
+
     const dreadnought::proto::PixelRect32 area {
         0,
         0,
@@ -108,11 +202,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         (data[14] & 16U) != 0U,
     };
     static_cast<void>(dreadnought::wm::resolveDecorationMode(rolePolicy, roleInput));
-
-    dreadnought::wm::MonitorWorkspaceMap wsMap { };
-    assert(wsMap.bindMonitor(1U, 1U));
-    static_cast<void>(dreadnought::wm::switchMonitorWorkspace(
-        wsMap, static_cast<uint32_t>(data[15] % 3U), static_cast<uint32_t>(data[15] % 20U)));
 
     const dreadnought::wm::SsdChromeMetrics metrics { };
     static_cast<void>(dreadnought::wm::SsdRenderer::hitTestChrome(

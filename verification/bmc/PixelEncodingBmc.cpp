@@ -19,6 +19,7 @@ int main()
     const uint32_t raw8  = __VERIFIER_nondet_uint();
     const uint32_t raw10 = __VERIFIER_nondet_uint();
 
+    // Stage 1: symbolic decode bounds across supported and invalid formats.
     LinearRgba lin8 { };
     LinearRgba lin10 { };
     LinearRgba bad { };
@@ -35,16 +36,48 @@ int main()
     assert(lin10.b <= kLinearChannelMax);
     assert(lin10.a <= kLinearChannelMax);
 
-    const LinearRgba blended = blendLinearOver(lin8, lin10);
+    // Stage 2: decoupled symbolic blend bounds (opaque fast path and non-opaque path).
+    const LinearRgba symSrc {
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+    };
+    const LinearRgba symDstOpaque {
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        kLinearChannelMax,
+    };
+    const LinearRgba blendedOpaque = blendLinearOver(symSrc, symDstOpaque);
+    assert(blendedOpaque.r <= kLinearChannelMax);
+    assert(blendedOpaque.g <= kLinearChannelMax);
+    assert(blendedOpaque.b <= kLinearChannelMax);
+    assert(blendedOpaque.a == kLinearChannelMax);
+
+    const LinearRgba symDst {
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+    };
+    const LinearRgba blended = blendLinearOver(symSrc, symDst);
     assert(blended.r <= kLinearChannelMax);
     assert(blended.g <= kLinearChannelMax);
     assert(blended.b <= kLinearChannelMax);
     assert(blended.a <= kLinearChannelMax);
 
+    // Stage 3: decoupled symbolic encode acceptance and rejection.
+    const LinearRgba encIn {
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+        static_cast<uint16_t>(__VERIFIER_nondet_uint()),
+    };
     uint32_t outPacked = 0U;
-    assert(!encodeFromLinear(blended, PixelEncodingKind::Invalid, outPacked));
-    assert(encodeFromLinear(blended, PixelEncodingKind::A8R8G8B8, outPacked));
-    assert(encodeFromLinear(blended, PixelEncodingKind::A2R10G10B10, outPacked));
+    assert(!encodeFromLinear(encIn, PixelEncodingKind::Invalid, outPacked));
+    assert(encodeFromLinear(encIn, PixelEncodingKind::A8R8G8B8, outPacked));
+    assert(encodeFromLinear(encIn, PixelEncodingKind::A2R10G10B10, outPacked));
 
     LinearRgba white { };
     uint32_t whiteOut = 0U;

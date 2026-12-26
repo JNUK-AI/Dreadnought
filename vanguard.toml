@@ -81,6 +81,8 @@ tla_timeout_s = 180
 bmc_max_mem_mb = 6144
 bmc_timeout_s = 180
 forbid_no_unwinding_assertions = true
+require_bmc_mutator_coverage = true
+bmc_mutator_waivers = []
 unwinding_waivers = []
 
 [dag]
@@ -185,6 +187,8 @@ timeout_s = 120.0
 require_all_glob = "tests/host/*.cpp"
 require_all_fuzz_glob = "tests/fuzz/*.cpp"
 require_fuzz_assertions = true
+require_stateful_differential_fuzz = true
+min_stateful_fuzz_runs = 5000
 include_dirs = ["include"]
 
 [[sanitisers.test_suites]]
@@ -267,6 +271,7 @@ run_args = ["-runs=5000", "-max_len=128", "-seed=19", "-timeout=5"]
 
 [[sanitisers.fuzz_targets]]
 name = "fuzz_wm"
+kind = "stateful_differential"
 source = "tests/fuzz/FuzzWm.cpp"
 flags = ["-std=c++23", "-O1", "-g", "-fsanitize=fuzzer,address,undefined", "-fno-sanitize-recover=all"]
 run_args = ["-runs=5000", "-max_len=128", "-seed=23", "-timeout=5"]
@@ -287,6 +292,8 @@ run_args = ["-runs=5000", "-max_len=128", "-seed=31", "-timeout=5"]
 profile = "full"
 default_timeout_s = 120
 require_explicit_waivers = true
+require_resilience_rollback_gates = true
+min_resilience_fault_gates = 8
 
 [[testing.gates]]
 id = "unit_foundation"
@@ -325,6 +332,7 @@ scan_roots = ["include", "apps", "tools/gen_bindings.py"]
 [[testing.gates]]
 id = "resilience_faults"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase001_tests", "--gtest_filter=*Reject*:*Security*:*Fault*"]
 stdout_regex = "\\[  PASSED  \\] 4 tests\\."
@@ -357,6 +365,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_isolation_faults"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase002_tests", "--gtest_filter=*Phase002Fault*"]
 stdout_regex = "\\[  PASSED  \\] 1 test\\."
@@ -399,6 +408,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_transport_faults"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase003_tests", "--gtest_filter=*Phase003Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
@@ -449,6 +459,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_calibrator_faults"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase004_tests", "--gtest_filter=*Phase004Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
@@ -499,6 +510,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_hung_resize_matte"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase005_tests", "--gtest_filter=*Phase005Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
@@ -549,6 +561,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_wm_evacuation"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase006_tests", "--gtest_filter=*Phase006Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
@@ -589,6 +602,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_supervision_restarts"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase007_tests", "--gtest_filter=*Phase007Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
@@ -653,6 +667,7 @@ tests_run = 2
 [[testing.gates]]
 id = "resilience_conformance_faults"
 category = "resilience"
+fault_injection = true
 driver = "command"
 cmd = ["{build_dir}/dreadnought_phase008_tests", "--gtest_filter=*Phase008Fault*"]
 stdout_regex = "\\[  PASSED  \\] 2 tests\\."
