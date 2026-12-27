@@ -4,6 +4,19 @@ name = "dreadnought"
 [toolchain]
 lock_file = "verification/toolchain.lock"
 
+[environment]
+provider = "oci"
+runtime = "podman"
+image = "localhost/dreadnought-verify@sha256:6d85ce3f50e1f6427e0e88db58757cbe3a52d0e0a7495dbf38836e4ac28e9b07"
+platform = "linux/amd64"
+require_for_release = false
+inventory_file = "verification/environment_inventory.json"
+
+[environment.resources]
+cpus = 4
+memory_bytes = 8000000000
+pids_limit = 2048
+
 [sysml]
 roots = ["models/sysml"]
 include_vanguard_normative = true

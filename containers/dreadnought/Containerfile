@@ -1,0 +1,74 @@
+# Dreadnought offline rootless Podman verification image.
+# Derived strictly from the locally pinned localhost/vanguard-full image.
+ARG BASE_IMAGE_DIGEST="sha256:cfdda24389296ca634a8735d16cd9f4b6927ab577be3e01a26419844e78eec22"
+FROM localhost/vanguard-full@${BASE_IMAGE_DIGEST} AS dreadnought
+
+LABEL org.opencontainers.image.title="dreadnought-verify" \
+      org.opencontainers.image.description="Offline rootless Podman verification image for Dreadnought"
+
+USER 0
+
+ARG CLANG_SHA256="4ea85504401d9f5c05109d6cb05778b241aa8d56fde1da2e5bc7ba46cffd44f5"
+ARG SYSTER_SHA256="73f5125181fbfd92a3ec5fa3182bf12d068548b92e8043ae2b89833ce755a5d8"
+ARG Z3_LIB_SHA256="74541024aa7bf6c883d5ea5881e441679adef8fae60ea7665ce53bf922009373"
+ARG ESBMC_SHA256="6207f6462ba081245d54c539dbf1b428da430edd8b88c8f090328c2822912594"
+ARG TLC_JAR_SHA256="b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+ARG TLC_VERSION="2026.12.16.022133"
+ARG Z3_VERSION="5.5.0"
+
+RUN git config --system --add safe.directory /work && \
+    git config --system --add safe.directory /work/tools/vanguard && \
+    mkdir -p /opt/dreadnought-tools/bin \
+             /opt/dreadnought-tools/syster/bin \
+             /opt/dreadnought-tools/esbmc/release/bin \
+             /opt/dreadnought-tools/tla \
+             /opt/dreadnought-tools/venv/bin \
+             /opt/dreadnought-tools/venv/lib/python3.13/site-packages && \
+    ln -sf /opt/vanguard-tools/bin/syster /opt/dreadnought-tools/syster/bin/syster
+
+# Copy pinned Dreadnought-specific tool artefacts from the staged build context.
+COPY tools/esbmc /opt/dreadnought-tools/esbmc/release/bin/esbmc
+COPY tools/tla2tools.jar /opt/dreadnought-tools/tla/tla2tools.jar
+COPY tools/z3 /opt/dreadnought-tools/venv/lib/python3.13/site-packages/z3
+
+RUN printf '%s\n' \
+        '#!/bin/sh' \
+        'export PYTHONPATH="/opt/dreadnought-tools/venv/lib/python3.13/site-packages${PYTHONPATH:+:$PYTHONPATH}"' \
+        'exec /usr/bin/python3 "$@"' \
+        > /opt/dreadnought-tools/venv/bin/python && \
+    printf '%s\n' \
+        '#!/bin/sh' \
+        'set -eu' \
+        'if [ "${1:-}" = "vanguard.py" ] && [ ! -f "/work/vanguard.py" ] && [ -f "/work/tools/vanguard/vanguard.py" ]; then' \
+        '    shift' \
+        '    exec /usr/bin/python3 /work/tools/vanguard/vanguard.py "$@"' \
+        'fi' \
+        'exec /usr/bin/python3 "$@"' \
+        > /opt/dreadnought-tools/bin/entrypoint && \
+    chmod 0755 /opt/dreadnought-tools/esbmc/release/bin/esbmc \
+               /opt/dreadnought-tools/venv/bin/python \
+               /opt/dreadnought-tools/bin/entrypoint && \
+    printf '%s\n' \
+        "${CLANG_SHA256}  /usr/bin/clang" \
+        "${CLANG_SHA256}  /usr/bin/clang++" \
+        "${SYSTER_SHA256}  /opt/dreadnought-tools/syster/bin/syster" \
+        "${Z3_LIB_SHA256}  /opt/dreadnought-tools/venv/lib/python3.13/site-packages/z3/lib/libz3.so" \
+        "${ESBMC_SHA256}  /opt/dreadnought-tools/esbmc/release/bin/esbmc" \
+        "${TLC_JAR_SHA256}  /opt/dreadnought-tools/tla/tla2tools.jar" \
+        | sha256sum -c - && \
+    test "$(/opt/dreadnought-tools/venv/bin/python -c 'import z3; print(z3.get_version_string())')" = "${Z3_VERSION}" && \
+    /opt/dreadnought-tools/esbmc/release/bin/esbmc --version | head -n 1 && \
+    /opt/dreadnought-tools/syster/bin/syster --version | head -n 1 && \
+    ( /usr/bin/java -cp /opt/dreadnought-tools/tla/tla2tools.jar tlc2.TLC -help 2>&1 || true ) | grep -q "Version ${TLC_VERSION}" && \
+    chown -R 65532:65532 /opt/dreadnought-tools
+
+ENV VANGUARD_TOOL_PATH_MAP='{".cache/verify-tools/": "/opt/dreadnought-tools/"}' \
+    VANGUARD_TOOLS_DIR=/opt/vanguard-tools \
+    VANGUARD_IN_CONTAINER=1 \
+    CCACHE_DISABLE=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+USER 65532:65532
+WORKDIR /work
+ENTRYPOINT ["/opt/dreadnought-tools/bin/entrypoint"]
