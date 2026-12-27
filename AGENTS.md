@@ -2,6 +2,21 @@
 
 This guide defines mandatory rules for contributors and automated agents working on **Dreadnought**. The project delivers a formally verified `C++23` display protocol standard and split-process window management stack driven by `SysML` v2 and `Vanguard`.
 
+<!-- vanguard:incident-response:start v1 -->
+## Mandatory incident escalation
+
+When a credible defect, near-miss, or verification omission emerges, start incident triage immediately.
+Read `tools/vanguard/.agents/skills/engineering-incident-response/SKILL.md`.
+Do not wait for a request to investigate why verification missed the defect.
+
+Keep the original task in scope. Separate suspected defects from confirmed escapes.
+For each finding, report expected behaviour, observed evidence, first failed obligation, and prevention decision.
+
+For read-only reviews, report provisional records inline. Preserve local approval rules for edits.
+If the skill is unavailable, run this triage inline and report the missing path.
+A test that catches an ordinary defect as intended needs no escape record.
+<!-- vanguard:incident-response:end -->
+
 ## Mandatory Engineering Rules
 
 - **Model-First `SysML` v2:** Update `models/sysml/` before adding or changing headers. Add direct `doc /* ... */` text to every `package` and `def`, and wire every definition to a usage.
@@ -35,11 +50,14 @@ python3 tools/vanguard/vanguard.py environment-check .
 python3 tools/vanguard/vanguard.py escape-check .
 python3 tools/vanguard/vanguard.py assurance-debt .
 python3 tools/vanguard/vanguard.py assurance-history . build
+python3 tools/vanguard/vanguard.py incident-policy . --check --vanguard-rel tools/vanguard
 ```
 
 ## Agent Skills
 
-Discover Vanguard skills under `tools/vanguard/.agents/skills/*/SKILL.md` (`15` skills):
+Discover Vanguard skills under `tools/vanguard/.agents/skills/*/SKILL.md` (`16` skills):
+
+- **Incident Response:** `engineering-incident-response`.
 
 - **Requirements Capture:** `greenfield-requirements-capture`, `feature-requirements-capture`.
 - **Environments and Reproducibility:** `verification-environment-provisioning`, `verification-environment-diagnosis`, `toolchain-upgrade-assessment`, `reproducibility-assessment`.

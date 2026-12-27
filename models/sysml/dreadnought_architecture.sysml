@@ -6,13 +6,13 @@ package DreadnoughtArchitecture {
         doc /* Allowed direct dependency edges for all eleven Dreadnought modules. */
         attribute protoDeps : String = "";
         attribute colourDeps : String = "proto";
-        attribute isolationDeps : String = "proto";
-        attribute calibratorDeps : String = "proto, colour, isolation";
+        attribute isolationDeps : String = "";
+        attribute calibratorDeps : String = "colour, isolation";
         attribute transportDeps : String = "proto, isolation";
-        attribute driverDeps : String = "proto, transport";
-        attribute compositorDeps : String = "proto, colour, isolation, calibrator, transport, driver";
-        attribute wmDeps : String = "proto, colour, isolation, transport, driver, compositor";
-        attribute supervisionDeps : String = "proto, colour, isolation, calibrator, transport, driver, compositor, wm";
+        attribute driverDeps : String = "proto";
+        attribute compositorDeps : String = "proto, colour, calibrator, driver";
+        attribute wmDeps : String = "proto, isolation, transport, compositor";
+        attribute supervisionDeps : String = "proto, isolation, calibrator, wm";
         attribute a11yDeps : String = "proto, isolation, wm";
         attribute conformanceDeps : String = "proto, colour, isolation, calibrator, transport, driver, compositor, wm, supervision, a11y";
     }

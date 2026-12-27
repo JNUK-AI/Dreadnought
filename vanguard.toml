@@ -53,6 +53,9 @@ forbid_directory_components = true
 max_components_per_leaf = 1
 max_symbols_per_leaf = 10
 
+[abi]
+forbid_unbound_abi_parts = true
+
 [[abi.enums]]
 label = "DisplayOp"
 group = "ipc_opcodes"
@@ -95,6 +98,9 @@ bmc_max_mem_mb = 6144
 bmc_timeout_s = 180
 forbid_no_unwinding_assertions = true
 require_bmc_mutator_coverage = true
+forbid_shared_leaf_smt_proof = true
+require_formal_enum_coverage = true
+require_owned_proof_waivers = true
 bmc_mutator_waivers = []
 max_bmc_mutator_waivers = 0
 bmc_overflow_check = false
@@ -105,9 +111,11 @@ unwinding_waivers = []
 sysml_file = "models/sysml/dreadnought_architecture.sysml"
 spec_name = "ModuleDagSpec"
 scan_roots = ["include/dreadnought"]
-include_regex = '^\\s*#\\s*include\\s+"dreadnought/([^/]+)/[^"]+"'
+include_regex = '^\s*#\s*include\s+"dreadnought/([^/]+)/[^"]+"'
 module_path_regex = '(?:^|/)include/dreadnought/([a-z0-9_]+)/'
 extensions = [".hpp"]
+forbid_unused_dag_edges = true
+forbid_unconnected_ports = true
 
 [format]
 style = "file"
@@ -163,6 +171,7 @@ forbid_void_cast_calls = true
 forbid_overflow_prone_ceil_div = true
 forbid_lossy_status_collapse = true
 forbid_inclusive_span_overflow = true
+forbid_unscanned_src_entrypoints = true
 use_clang_ast = true
 enforce_namespace_matches_directory = true
 namespace_strip_prefix = "dreadnought"
@@ -213,6 +222,7 @@ require_unsigned_overflow_sanitiser = true
 forbid_unconditional_fuzz_error_accept = true
 require_stateful_differential_fuzz = true
 min_stateful_fuzz_runs = 5000
+required_stateful_fuzz_modules = ["wm"]
 include_dirs = ["include"]
 
 [[sanitisers.test_suites]]
