@@ -172,6 +172,7 @@ min_visual_aides = 2
 require_math_expressions = true
 enforce_british_english = true
 enforce_metric_si_units = true
+enforce_in_sysml_verify = true
 
 [coverage]
 compiler = "/usr/bin/g++"

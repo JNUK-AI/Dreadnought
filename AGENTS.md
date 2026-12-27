@@ -14,6 +14,8 @@ This guide defines mandatory rules for contributors and automated agents working
 - **Doxygen and Style:** Add `///` Doxygen comments to every declaration. Write active British English `ASD-STE100` prose of `<= 25` words (`<= 20` procedural) with metric `SI` units (`B`, `kB`, `MB`, `ms`, `s`, `Hz`).
 - **Coverage and Sanitisers:** Maintain `gcov` at `>= 90%` lines, `>= 95%` functions, and `>= 70%` branches (`>= 80%` lines and `>= 60%` branches per file). Keep `ASan`/`UBSan` and `libFuzzer` suites green.
 - **Commit Reports:** Include a `docs/reports/commits/YYYY-MM-DD-<slug>.md` report with an Executive Summary, Mermaid and `SVG` visuals, and LaTeX maths for substantive commits.
+- **Manifest Schema Compliance:** Keep `vanguard.toml` free of unknown sections, unrecognised keys, alias conflicts, and invalid value types.
+- **Release Evidence and Assurance Governance:** Keep `run_manifest.json`, `environment-check`, `escape-check`, `assurance-debt`, and `assurance-history` green. Record unrun container lanes as `INCOMPLETE`.
 
 ## Mandatory Verification Commands
 
@@ -28,4 +30,19 @@ python3 tools/vanguard/vanguard.py coverage . build
 python3 tools/vanguard/vanguard.py sanitisers . build
 python3 tools/vanguard/vanguard.py test-matrix . build
 python3 tools/vanguard/vanguard.py sysml-verify . build
+python3 tools/vanguard/vanguard.py commit-report . --rev HEAD
+python3 tools/vanguard/vanguard.py environment-check .
+python3 tools/vanguard/vanguard.py escape-check .
+python3 tools/vanguard/vanguard.py assurance-debt .
+python3 tools/vanguard/vanguard.py assurance-history . build
 ```
+
+## Agent Skills
+
+Discover Vanguard skills under `tools/vanguard/.agents/skills/*/SKILL.md` (`15` skills):
+
+- **Requirements Capture:** `greenfield-requirements-capture`, `feature-requirements-capture`.
+- **Environments and Reproducibility:** `verification-environment-provisioning`, `verification-environment-diagnosis`, `toolchain-upgrade-assessment`, `reproducibility-assessment`.
+- **Escapes and Rule Governance:** `defect-escape-analysis`, `verification-rule-development`, `verification-integrity-review`.
+- **Corpus and History:** `regression-corpus-maintenance`, `post-release-assessment`.
+- **Portfolio, Impact, Debt, and Releases:** `cross-project-validation`, `change-impact-analysis`, `assurance-debt-review`, `release-assurance-review`.
