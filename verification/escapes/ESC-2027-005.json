@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-005",
+  "project": "dreadnought",
+  "observed_revision": "700c3e15363474b2c1ba301731c2b9c5c5f9c8cd",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "CalibrationRetentionGuard refreshes stored LUT payloads on calibrator exit, DisplaySupervisor saturates backoff deadlines near UINT64_MAX, and driver, transport, and semantic tree headers reject invalid enum values.",
+  "actual_behaviour": "retainOnCalibratorExit updated pinnedGeneration and isBootIdentity without copying snap.table; applyRestartBudget wrapped nowMs + delayMs near UINT64_MAX; SemanticSurfaceTree, FramebufferDriver, SharedBuffer, MultiRegionBuffer, and FrameBatch accepted out-of-range enumerators.",
+  "reproduction": "Bind a new LUT after initial pinning, call retainOnCalibratorExit, clear the map, and call restorePinnedOutputs; or request a supervised restart at timestamp UINT64_MAX - 10.",
+  "severity": "high",
+  "violated_obligation": "REQ-DS-008-05",
+  "primary_cause": "ESC-PROOF",
+  "secondary_causes": ["ESC-BOUND", "ESC-TEST"],
+  "exposure_class": "pre_release",
+  "previous_state": "validated",
+  "state": "closed",
+  "disposition": "prevented",
+  "disposition_rationale": "Copied snap.table during retainOnCalibratorExit, saturated backoff deadlines at UINT64_MAX, validated FlipMode, SurfaceRole, PixelFormat, BufferAccessMode, and BatchCommandKind, replaced the framebuffer copy loop with std::copy_n, updated Z3, fuzz, and host tests, and enabled Vanguard MISRA-M23-045 and FUZZ_UNUSED_PROJECT_INCLUDE.",
+  "verification_link": "tests/host/TestPhase007Supervision.cpp",
+  "evidence_refs": [
+    "include/dreadnought/supervision/CalibrationRetentionGuard.hpp",
+    "include/dreadnought/supervision/DisplaySupervisor.hpp",
+    "include/dreadnought/a11y/SemanticSurfaceTree.hpp",
+    "include/dreadnought/driver/FramebufferDriver.hpp",
+    "include/dreadnought/transport/SharedBuffer.hpp",
+    "include/dreadnought/transport/MultiRegionBuffer.hpp",
+    "include/dreadnought/transport/FrameBatch.hpp",
+    "verification/smt/REQ-DS-008-05.py",
+    "tests/fuzz/FuzzSupervision.cpp"
+  ]
+}

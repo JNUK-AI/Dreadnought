@@ -233,6 +233,12 @@ TEST(Phase001Security, FramebufferDriverRejectsKernelRingAndBadBuffers)
     OutputModeConfig tooLargeCfg { makeValidMode(1U, 128U, 128U, 1000U), FlipMode::VBlankScanlineFlush };
     EXPECT_EQ(driver.configureMode(tooLargeCfg), FlipResult::BufferMismatch);
     EXPECT_EQ(driver.presentBackbuffer(tiny), FlipResult::BufferMismatch);
+
+    const OutputModeConfig badFlipCfg { makeValidMode(1U, 64U, 64U, 1000U), static_cast<FlipMode>(99U) };
+    EXPECT_EQ(driver.configureMode(badFlipCfg), FlipResult::InvalidMode);
+    FramebufferDriver badInitDriver;
+    EXPECT_EQ(badInitDriver.initialise(LinearFramebufferInfo { badFlipCfg, kUserspaceRingCpl, backing }),
+        DriverStatus::InvalidMode);
 }
 
 TEST(Phase001Integration, GeneratedBindingsDriveScanoutBackendAndDriver)

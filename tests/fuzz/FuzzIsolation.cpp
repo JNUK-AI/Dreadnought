@@ -1,4 +1,6 @@
 #include "dreadnought/isolation/CapabilityDescriptor.hpp"
+#include "dreadnought/isolation/InputFocusRouter.hpp"
+#include "dreadnought/isolation/ShortcutArbitrator.hpp"
 #include "dreadnought/isolation/SurfaceRegistry.hpp"
 
 #include <cassert>
@@ -46,5 +48,41 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         assert((child.rights & ~created.rights) == 0U);
         assert(dreadnought::isolation::validateDescriptor(child, 101ULL, reqRights));
     }
+
+    // Out-of-range ObjectKind, ShortcutOwnerKind, and InputEventKind must fail closed.
+    const auto badKindDesc = dreadnought::isolation::mintDescriptor(0U, 1ULL, 101ULL,
+        dreadnought::isolation::kRightRead, static_cast<dreadnought::isolation::ObjectKind>(8U + data[32] % 100U));
+    assert(!dreadnought::isolation::validateDescriptor(badKindDesc, 101ULL, dreadnought::isolation::kRightRead));
+
+    dreadnought::isolation::ShortcutRegistry sreg { 777ULL };
+    dreadnought::isolation::ShortcutArbitrator arb { };
+    uint32_t preemptedId = 0U;
+    const dreadnought::isolation::ShortcutBinding badOwner {
+        1U,
+        101ULL,
+        static_cast<dreadnought::isolation::ShortcutOwnerKind>(2U + (data[0] % 10U)),
+        dreadnought::isolation::ShortcutChord { 1U, 42U },
+        true,
+        false,
+    };
+    assert(arb.arbitrateRegistration(sreg, 777ULL, badOwner, preemptedId)
+        == dreadnought::isolation::ArbitrationStatus::RejectedInvalidChord);
+
+    dreadnought::isolation::InputFocusRouter router { };
+    static_cast<void>(router.setFocusedSurface(1U));
+    const auto unmatchedUp = router.routeRawEvent(dreadnought::isolation::RawInputEvent {
+        dreadnought::isolation::InputEventKind::KeyUp,
+        static_cast<uint32_t>(data[1]) + 1U,
+        0,
+        0,
+    });
+    assert(!unmatchedUp.delivered);
+    const auto badEvent = router.routeRawEvent(dreadnought::isolation::RawInputEvent {
+        static_cast<dreadnought::isolation::InputEventKind>(4U + (data[2] % 10U)),
+        10U,
+        0,
+        0,
+    });
+    assert(!badEvent.delivered);
     return 0;
 }

@@ -198,7 +198,8 @@ private:
     /// @return True when geometry invariants hold.
     [[nodiscard]] static constexpr bool validateDescriptorGeometry(const SharedBufferDesc& desc) noexcept
     {
-        if ((desc.regionId == 0U) || (desc.format == PixelFormat::Invalid)) {
+        if ((desc.regionId == 0U) || (desc.format == PixelFormat::Invalid) || (desc.format > PixelFormat::A2R10G10B10)
+            || (desc.accessMode > BufferAccessMode::SealedReadOnly)) {
             return false;
         }
         const bool dimsOk = (desc.widthPx > 0U) && (desc.heightPx > 0U) && (desc.widthPx <= proto::kMaxDimensionPx)

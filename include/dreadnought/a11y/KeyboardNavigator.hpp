@@ -94,7 +94,7 @@ public:
     [[nodiscard]] static constexpr proto::PixelRect32 applyClampedMove(
         const proto::PixelRect32& current, int32_t deltaX, int32_t deltaY, const proto::PixelRect32& output) noexcept
     {
-        if ((output.width < kMinKeyboardExtentPx) || (output.height < kMinKeyboardExtentPx)) {
+        if (!isValidScreenBounds(output)) {
             return current;
         }
         const uint32_t w   = clampU32(current.width, kMinKeyboardExtentPx, output.width);
@@ -122,7 +122,7 @@ public:
     [[nodiscard]] static constexpr proto::PixelRect32 applyClampedResize(
         const proto::PixelRect32& current, int32_t deltaW, int32_t deltaH, const proto::PixelRect32& output) noexcept
     {
-        if ((output.width < kMinKeyboardExtentPx) || (output.height < kMinKeyboardExtentPx)) {
+        if (!isValidScreenBounds(output)) {
             return current;
         }
         const int64_t minX  = static_cast<int64_t>(output.x);
@@ -155,7 +155,7 @@ public:
         wm::WorkspaceId workspaceId = 1U) noexcept
     {
         if ((surfaceId == 0U) || (outputId == 0U) || (workspaceId == 0U) || (workspaceId > wm::kMaxWorkspacesPerMonitor)
-            || (bounds.width < kMinKeyboardExtentPx) || (bounds.height < kMinKeyboardExtentPx)) {
+            || (!isValidScreenBounds(bounds))) {
             return false;
         }
         const size_t existing = findIndex(surfaceId);
@@ -248,6 +248,19 @@ public:
     }
 
 private:
+    /// @brief Validate rectangle extents and signed `32`-bit right/bottom overflow bounds.
+    /// @param bounds Candidate screen or surface rectangle.
+    /// @return True when dimensions fit `[32, 16384]` and edges fit in `int32_t`.
+    [[nodiscard]] static constexpr bool isValidScreenBounds(const proto::PixelRect32& bounds) noexcept
+    {
+        const bool dimsOk = (bounds.width >= kMinKeyboardExtentPx) && (bounds.width <= proto::kMaxDimensionPx)
+            && (bounds.height >= kMinKeyboardExtentPx) && (bounds.height <= proto::kMaxDimensionPx);
+        const int64_t edge = 2147483647LL;
+        const bool edgeOk  = ((static_cast<int64_t>(bounds.x) + static_cast<int64_t>(bounds.width)) <= edge)
+            && ((static_cast<int64_t>(bounds.y) + static_cast<int64_t>(bounds.height)) <= edge);
+        return dimsOk && edgeOk;
+    }
+
     /// @brief Clamp one signed `64`-bit integer inside `[minVal, maxVal]`.
     /// @param value Candidate integer value.
     /// @param minVal Inclusive lower bound.
@@ -364,8 +377,7 @@ private:
         if (idx >= m_count) {
             return result;
         }
-        if ((command.outputBounds.width < kMinKeyboardExtentPx)
-            || (command.outputBounds.height < kMinKeyboardExtentPx)) {
+        if (!isValidScreenBounds(command.outputBounds)) {
             return result;
         }
         const proto::PixelRect32 next = (command.action == NavActionKind::MoveSurface)

@@ -89,8 +89,11 @@ public:
         m_activeGeneration = tableGeneration;
         m_expectedTiles    = dirtyTileCount;
         m_calibratedTiles  = 0U;
-        m_seenTiles        = std::array<uint64_t, 32U> { };
-        m_frameOpen        = true;
+        if (m_hasSeenTiles) {
+            m_seenTiles.fill(0ULL);
+            m_hasSeenTiles = false;
+        }
+        m_frameOpen = true;
         return true;
     }
 
@@ -169,7 +172,8 @@ private:
     /// @return True when pixel storage covers `stridePixels * heightPx`.
     [[nodiscard]] static constexpr bool isFrameViewValid(const FrameSurfaceView& frame) noexcept
     {
-        if ((frame.widthPx == 0U) || (frame.heightPx == 0U) || (frame.stridePixels < frame.widthPx)) {
+        if ((frame.widthPx == 0U) || (frame.heightPx == 0U) || (frame.widthPx > proto::kMaxDimensionPx)
+            || (frame.heightPx > proto::kMaxDimensionPx) || (frame.stridePixels < frame.widthPx)) {
             return false;
         }
         const uint64_t requiredPixels
@@ -251,23 +255,24 @@ private:
         }
     }
 
-    /// @brief Record a tile coordinate in the `2048`-bit per-frame deduplication set.
+    /// @brief Record a tile coordinate in the `65536`-bit per-frame deduplication set.
     /// @param tile Validated dirty tile rectangle.
     /// @return True when this tile was not yet calibrated during the active frame.
     [[nodiscard]] constexpr bool markTileCalibrated(const proto::PixelRect32& tile) noexcept
     {
-        const uint32_t tx  = static_cast<uint32_t>(tile.x) / kCalibrationTilePx;
-        const uint32_t ty  = static_cast<uint32_t>(tile.y) / kCalibrationTilePx;
-        const size_t index = (static_cast<size_t>(ty) * 60U) + static_cast<size_t>(tx);
-        if (index >= (m_seenTiles.size() * 64U)) {
+        const uint32_t tx = static_cast<uint32_t>(tile.x) / kCalibrationTilePx;
+        const uint32_t ty = static_cast<uint32_t>(tile.y) / kCalibrationTilePx;
+        if ((tx >= 256U) || (ty >= 256U)) {
             return true;
         }
+        const size_t index = (static_cast<size_t>(ty) << 8U) | static_cast<size_t>(tx);
         const size_t word  = index >> 6U;
         const uint64_t bit = 1ULL << (index & 63U);
         if ((m_seenTiles[word] & bit) != 0ULL) {
             return false;
         }
         m_seenTiles[word] |= bit;
+        m_hasSeenTiles = true;
         return true;
     }
 
@@ -279,8 +284,10 @@ private:
     uint32_t m_calibratedTiles { 0U };
     /// @brief Cumulative pixel count calibrated across all frames.
     uint64_t m_totalPixelsCalibrated { 0ULL };
-    /// @brief Fixed `2048`-bit set preventing duplicate tile counts on `4K` frames.
-    std::array<uint64_t, 32U> m_seenTiles { };
+    /// @brief Fixed `65536`-bit set preventing duplicate tile aliasing up to `16384x16384`.
+    std::array<uint64_t, 1024U> m_seenTiles { };
+    /// @brief True when `m_seenTiles` holds at least one marked tile bit.
+    bool m_hasSeenTiles { false };
     /// @brief True while one frame calibration pass remains open.
     bool m_frameOpen { false };
 };

@@ -83,7 +83,7 @@ public:
     [[nodiscard]] constexpr bool recordSavedPlacement(
         uint64_t appKey, uint32_t workspaceId, const proto::PixelRect32& bounds) noexcept
     {
-        if ((appKey == 0ULL) || (workspaceId == 0U) || (bounds.width == 0U) || (bounds.height == 0U)) {
+        if ((appKey == 0ULL) || (workspaceId == 0U) || (!isValidRect(bounds))) {
             return false;
         }
         size_t freeSlot = kMaxSavedPlacements;
@@ -124,8 +124,10 @@ public:
     /// @return Resolved placement record and outcome code.
     [[nodiscard]] constexpr ResolvedPlacement resolveInitialGeometry(const PlacementRequest& request) noexcept
     {
-        if ((request.outputBounds.width == 0U) || (request.outputBounds.height == 0U)
-            || (request.preferredWidthPx == 0U) || (request.preferredHeightPx == 0U)) {
+        const bool prefOk = (request.preferredWidthPx > 0U) && (request.preferredHeightPx > 0U)
+            && (request.preferredWidthPx <= proto::kMaxDimensionPx)
+            && (request.preferredHeightPx <= proto::kMaxDimensionPx);
+        if ((!isValidRect(request.outputBounds)) || (!prefOk)) {
             return ResolvedPlacement { PlacementOutcome::RejectedInvalidRequest, 0U, proto::PixelRect32 { } };
         }
         if (request.requestsGlobalCoords) {
@@ -133,7 +135,7 @@ public:
                 ++m_deniedGlobalRequests;
                 return ResolvedPlacement { PlacementOutcome::DeniedClientGlobalRequest, 0U, proto::PixelRect32 { } };
             }
-            if ((request.requestedGlobalBounds.width == 0U) || (request.requestedGlobalBounds.height == 0U)) {
+            if (!isValidRect(request.requestedGlobalBounds)) {
                 return ResolvedPlacement { PlacementOutcome::RejectedInvalidRequest, 0U, proto::PixelRect32 { } };
             }
             return ResolvedPlacement {
@@ -181,6 +183,19 @@ public:
     }
 
 private:
+    /// @brief Validate non-empty rectangle extents and signed `32`-bit right/bottom edges.
+    /// @param rect Candidate rectangle to check.
+    /// @return True when dimensions fit `kMaxDimensionPx` and edges fit in `int32_t`.
+    [[nodiscard]] static constexpr bool isValidRect(const proto::PixelRect32& rect) noexcept
+    {
+        const bool dimsOk = (rect.width > 0U) && (rect.height > 0U) && (rect.width <= proto::kMaxDimensionPx)
+            && (rect.height <= proto::kMaxDimensionPx);
+        const int64_t edge = 2147483647LL;
+        const bool edgeOk  = ((static_cast<int64_t>(rect.x) + static_cast<int64_t>(rect.width)) <= edge)
+            && ((static_cast<int64_t>(rect.y) + static_cast<int64_t>(rect.height)) <= edge);
+        return dimsOk && edgeOk;
+    }
+
     /// @brief Clamp `rect` strictly inside `output`.
     /// @param rect Candidate window rectangle.
     /// @param output Target output rectangle.

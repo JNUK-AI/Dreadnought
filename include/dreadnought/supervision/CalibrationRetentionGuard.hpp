@@ -103,6 +103,7 @@ public:
             } else {
                 m_pinned[i].pinnedGeneration = snap.generation;
                 m_pinned[i].isBootIdentity   = snap.isBootIdentity;
+                m_pinnedTables[i]            = snap.table;
             }
         }
         return RetentionSummary { m_pinnedCount, m_disconnectEpoch, intact };

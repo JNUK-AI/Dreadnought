@@ -76,14 +76,7 @@ public:
     [[nodiscard]] constexpr bool configureLayout(
         uint32_t widthPx, uint32_t heightPx, uint32_t strideBytes, size_t segmentCount, PixelFormat format) noexcept
     {
-        if ((format == PixelFormat::Invalid) || (widthPx == 0U) || (heightPx == 0U)) {
-            return false;
-        }
-        if ((widthPx > proto::kMaxDimensionPx) || (heightPx > proto::kMaxDimensionPx)) {
-            return false;
-        }
-        const uint64_t minStride = static_cast<uint64_t>(widthPx) * proto::kBytesPerPixel32;
-        if (((strideBytes % 4U) != 0U) || (static_cast<uint64_t>(strideBytes) < minStride)) {
+        if (!isGeometryAndFormatValid(widthPx, heightPx, strideBytes, format)) {
             return false;
         }
         const uint64_t totalBytes = static_cast<uint64_t>(strideBytes) * static_cast<uint64_t>(heightPx);
@@ -226,6 +219,26 @@ public:
     }
 
 private:
+    /// @brief Validate image dimensions, row stride alignment, and pixel format.
+    /// @param widthPx Active frame width in pixels.
+    /// @param heightPx Active frame height in pixels.
+    /// @param strideBytes Row stride in bytes (`4 B` aligned).
+    /// @param format Packed `32`-bit pixel format.
+    /// @return True when geometry and format lie inside protocol limits.
+    [[nodiscard]] static constexpr bool isGeometryAndFormatValid(
+        uint32_t widthPx, uint32_t heightPx, uint32_t strideBytes, PixelFormat format) noexcept
+    {
+        if ((format == PixelFormat::Invalid) || (format > PixelFormat::A2R10G10B10)) {
+            return false;
+        }
+        if ((widthPx == 0U) || (heightPx == 0U) || (widthPx > proto::kMaxDimensionPx)
+            || (heightPx > proto::kMaxDimensionPx)) {
+            return false;
+        }
+        const uint64_t minStride = static_cast<uint64_t>(widthPx) * proto::kBytesPerPixel32;
+        return ((strideBytes % 4U) == 0U) && (static_cast<uint64_t>(strideBytes) >= minStride);
+    }
+
     /// @brief Test if `regionId` is already attached in any active slot.
     /// @param regionId Candidate region identifier.
     /// @return True when duplicate.

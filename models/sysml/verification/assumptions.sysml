@@ -14,6 +14,8 @@ package DreadnoughtPlatformAssumptions {
         attribute maxMultiRegionFrameBytes : Integer = 67108864;
         attribute damageTilePx : Integer = 64;
         attribute maxDamageRects : Integer = 32;
+        attribute maxDimensionPx : Integer = 16384;
+        attribute maxSignedCoordinateEdge : Integer = 2147483647;
     }
 
     part platformAssumptions : SharedMemoryKernelAssumptions;

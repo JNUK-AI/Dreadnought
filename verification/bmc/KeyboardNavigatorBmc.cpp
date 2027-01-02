@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 18
+// @esbmc-extra-flags: --unwind 18 --overflow-check --unsigned-overflow-check
 // @esbmc-no-irep2-adjust
 #include "dreadnought/a11y/KeyboardNavigator.hpp"
 #include "dreadnought/isolation/InputFocusRouter.hpp"
@@ -13,7 +13,15 @@ extern "C" int32_t __VERIFIER_nondet_int(void);
 int main()
 {
     const dreadnought::proto::PixelRect32 screen { 0, 0, 1920U, 1080U };
+    const dreadnought::proto::PixelRect32 badScreen { 2147483640, 0, 100U, 100U };
     const dreadnought::proto::PixelRect32 initial { 100, 100, 640U, 480U };
+
+    const dreadnought::proto::PixelRect32 unchangedMove
+        = dreadnought::a11y::KeyboardNavigator::applyClampedMove(initial, 10, 10, badScreen);
+    assert((unchangedMove.x == initial.x) && (unchangedMove.y == initial.y));
+    const dreadnought::proto::PixelRect32 unchangedResize
+        = dreadnought::a11y::KeyboardNavigator::applyClampedResize(initial, 10, 10, badScreen);
+    assert((unchangedResize.width == initial.width) && (unchangedResize.height == initial.height));
 
     const int32_t moveDx = __VERIFIER_nondet_int();
     const int32_t moveDy = __VERIFIER_nondet_int();

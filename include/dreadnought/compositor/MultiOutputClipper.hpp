@@ -136,22 +136,32 @@ public:
     }
 
 private:
+    /// @brief Validate non-empty logical bounds and signed `32`-bit right/bottom edges.
+    /// @param bounds Candidate logical viewport rectangle.
+    /// @return True when dimensions fit `kMaxDimensionPx` and edges fit in `int32_t`.
+    [[nodiscard]] static constexpr bool isLogicalBoundsValid(const proto::PixelRect32& bounds) noexcept
+    {
+        if ((bounds.width == 0U) || (bounds.height == 0U) || (bounds.width > proto::kMaxDimensionPx)
+            || (bounds.height > proto::kMaxDimensionPx)) {
+            return false;
+        }
+        const int64_t maxEdge = 2147483647LL;
+        return ((static_cast<int64_t>(bounds.x) + static_cast<int64_t>(bounds.width)) <= maxEdge)
+            && ((static_cast<int64_t>(bounds.y) + static_cast<int64_t>(bounds.height)) <= maxEdge);
+    }
+
     /// @brief Validate viewport identifier, scale factor, calibration generation, and extents.
     /// @param viewport Candidate output viewport metadata.
     /// @return True when all viewport parameters stay within supported bounds.
     [[nodiscard]] static constexpr bool isViewportValid(const OutputClipViewport& viewport) noexcept
     {
-        if ((viewport.outputId == 0U) || (viewport.calibrationGeneration == 0ULL)) {
+        if ((viewport.outputId == 0U) || (viewport.calibrationGeneration == 0ULL)
+            || (!isLogicalBoundsValid(viewport.logicalBounds))) {
             return false;
         }
-        if ((viewport.logicalBounds.width == 0U) || (viewport.logicalBounds.height == 0U)) {
-            return false;
-        }
-        if ((viewport.logicalBounds.width > proto::kMaxDimensionPx)
-            || (viewport.logicalBounds.height > proto::kMaxDimensionPx)) {
-            return false;
-        }
-        if ((viewport.physicalWidthPx == 0U) || (viewport.physicalHeightPx == 0U)) {
+        const uint32_t maxPhysical = proto::kMaxDimensionPx * 4U;
+        if ((viewport.physicalWidthPx == 0U) || (viewport.physicalHeightPx == 0U)
+            || (viewport.physicalWidthPx > maxPhysical) || (viewport.physicalHeightPx > maxPhysical)) {
             return false;
         }
         return proto::isValidScaleMilli(viewport.scaleMilli);

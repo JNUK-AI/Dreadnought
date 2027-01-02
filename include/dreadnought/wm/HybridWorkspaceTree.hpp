@@ -178,6 +178,9 @@ public:
         if ((surfaceId == 0U) || (m_tiledCount >= kMaxTiledSurfaces)) {
             return false;
         }
+        if ((axis != SplitAxis::Vertical) && (axis != SplitAxis::Horizontal)) {
+            return false;
+        }
         if ((ratioMilli < 100U) || (ratioMilli > 900U)) {
             return false;
         }
@@ -307,14 +310,10 @@ public:
         if (total <= 1U) {
             return total;
         }
-        const uint32_t raw = (total * ratioMilli) / 1000U;
-        uint32_t share     = raw;
+        const uint64_t raw = (static_cast<uint64_t>(total) * static_cast<uint64_t>(ratioMilli)) / 1000ULL;
+        uint32_t share     = (raw >= static_cast<uint64_t>(total)) ? (total - 1U) : static_cast<uint32_t>(raw);
         if (share == 0U) {
             share = 1U;
-        } else if (share >= total) {
-            share = total - 1U;
-        } else {
-            static_cast<void>(share);
         }
         return share;
     }

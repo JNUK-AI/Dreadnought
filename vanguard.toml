@@ -103,8 +103,9 @@ require_formal_enum_coverage = true
 require_owned_proof_waivers = true
 bmc_mutator_waivers = []
 max_bmc_mutator_waivers = 0
-bmc_overflow_check = false
+bmc_overflow_check = true
 bmc_unsigned_overflow_check = false
+require_bmc_overflow_checks = true
 unwinding_waivers = []
 
 [dag]
@@ -171,6 +172,7 @@ forbid_void_cast_calls = true
 forbid_overflow_prone_ceil_div = true
 forbid_lossy_status_collapse = true
 forbid_inclusive_span_overflow = true
+forbid_sentinel_only_enum_check = true
 forbid_unscanned_src_entrypoints = true
 use_clang_ast = true
 enforce_namespace_matches_directory = true
@@ -220,6 +222,7 @@ require_fuzz_assertions = true
 forbid_ndebug_in_sanitisers = true
 require_unsigned_overflow_sanitiser = true
 forbid_unconditional_fuzz_error_accept = true
+forbid_unused_fuzz_includes = true
 require_stateful_differential_fuzz = true
 min_stateful_fuzz_runs = 5000
 required_stateful_fuzz_modules = ["wm"]

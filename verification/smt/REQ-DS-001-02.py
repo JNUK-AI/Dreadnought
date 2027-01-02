@@ -1,12 +1,16 @@
 """Dirty tile calibration executes strictly after compositing and before scanout."""
 
-from z3 import And, Bool, Implies, Int, Not, Solver, sat, unsat
+from z3 import And, Bool, Implies, Int, Not, Or, Solver, sat, unsat
 
 tile_scanned = Bool("tile_scanned")
 table_ready = Bool("table_ready")
 composite_step = Int("composite_step")
 calibrate_step = Int("calibrate_step")
 scanout_step = Int("scanout_step")
+tx_a = Int("tx_a")
+ty_a = Int("ty_a")
+tx_b = Int("tx_b")
+ty_b = Int("ty_b")
 
 stage_order = And(
     composite_step == 1,
@@ -15,20 +19,53 @@ stage_order = And(
     table_ready,
 )
 
-domain = Implies(tile_scanned, stage_order)
-
-claim = Implies(
-    tile_scanned,
-    And(table_ready, composite_step < scanout_step, composite_step < calibrate_step, calibrate_step < scanout_step),
+tile_coords_valid = And(
+    tx_a >= 0,
+    tx_a < 256,
+    ty_a >= 0,
+    ty_a < 256,
+    tx_b >= 0,
+    tx_b < 256,
+    ty_b >= 0,
+    ty_b < 256,
 )
 
-witness = And(tile_scanned, table_ready, composite_step == 1, calibrate_step == 2, scanout_step == 3)
-
-# Faulty rule: scanout executes before calibration completes.
-mutant_domain = Implies(
-    tile_scanned,
-    And(composite_step == 1, scanout_step == 2, calibrate_step == 3, table_ready),
+tile_injective = Implies(
+    And(tile_coords_valid, (ty_a * 256 + tx_a) == (ty_b * 256 + tx_b)),
+    And(tx_a == tx_b, ty_a == ty_b),
 )
+
+domain = And(Implies(tile_scanned, stage_order), tile_injective)
+
+claim = And(
+    Implies(
+        tile_scanned,
+        And(table_ready, composite_step < scanout_step, composite_step < calibrate_step, calibrate_step < scanout_step),
+    ),
+    Implies(
+        And(tile_coords_valid, Or(tx_a != tx_b, ty_a != ty_b)),
+        (ty_a * 256 + tx_a) != (ty_b * 256 + tx_b),
+    ),
+)
+
+witness = And(
+    tile_scanned,
+    table_ready,
+    composite_step == 1,
+    calibrate_step == 2,
+    scanout_step == 3,
+    tx_a == 60,
+    ty_a == 0,
+    tx_b == 0,
+    ty_b == 1,
+)
+
+# Faulty rule: scanout precedes calibration and stride-60 indexing aliases column 60 onto row 1.
+mutant_domain = And(
+    Implies(tile_scanned, And(composite_step == 1, scanout_step == 2, calibrate_step == 3, table_ready)),
+    (ty_a * 60 + tx_a) == (ty_b * 60 + tx_b),
+)
+
 
 def main() -> None:
     """Execute soundness, witness, and relaxed mutant checks under Z3."""

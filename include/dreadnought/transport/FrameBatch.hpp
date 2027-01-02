@@ -116,8 +116,15 @@ public:
         if (m_commandCount >= kMaxBatchCommands) {
             return BatchCommitStatus::CommandLimitExceeded;
         }
+        if (command.kind > BatchCommandKind::Present) {
+            return BatchCommitStatus::InvalidDamage;
+        }
         if (command.kind == BatchCommandKind::DamageRegion) {
             if (!m_damage.recordRect(command.rect.x, command.rect.y, command.rect.width, command.rect.height)) {
+                return BatchCommitStatus::InvalidDamage;
+            }
+        } else if (command.kind == BatchCommandKind::SetOpaqueRegion) {
+            if (!isOpaqueRectValid(command.rect)) {
                 return BatchCommitStatus::InvalidDamage;
             }
         } else if (command.kind == BatchCommandKind::AttachBuffer) {
@@ -215,6 +222,15 @@ public:
     }
 
 private:
+    /// @brief Validate non-zero opaque region dimensions within `kMaxDimensionPx`.
+    /// @param rect Candidate opaque occlusion rectangle.
+    /// @return True when width and height lie in `[1, kMaxDimensionPx]`.
+    [[nodiscard]] static constexpr bool isOpaqueRectValid(const DamageRect& rect) noexcept
+    {
+        return (rect.width > 0U) && (rect.height > 0U) && (rect.width <= proto::kMaxDimensionPx)
+            && (rect.height <= proto::kMaxDimensionPx);
+    }
+
     /// @brief Target non-zero surface identifier.
     uint32_t m_surfaceId { 0U };
     /// @brief Current frame sequence number.

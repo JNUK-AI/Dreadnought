@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-004",
+  "project": "dreadnought",
+  "observed_revision": "700c3e15363474b2c1ba301731c2b9c5c5f9c8cd",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Monitor layouts, evacuation, placement, multi-output clipping, and keyboard navigation reject dimensions above kMaxDimensionPx and signed 32-bit coordinate edges above 2147483647.",
+  "actual_behaviour": "OutputLayoutGraph, OutputEvacuation, PlacementPolicy, KeyboardNavigator, and MultiOutputClipper checked only lower dimension bounds and omitted right/bottom edge overflow checks near INT32_MAX.",
+  "reproduction": "Pass PixelRect32 { 2147483640, 0, 100U, 100U } to MultiOutputClipper::clipSurfaceToOutput or KeyboardNavigator::applyClampedMove.",
+  "severity": "high",
+  "violated_obligation": "REQ-DS-006-04",
+  "primary_cause": "ESC-BOUND",
+  "secondary_causes": ["ESC-MODEL", "ESC-TEST"],
+  "exposure_class": "pre_release",
+  "previous_state": "validated",
+  "state": "closed",
+  "disposition": "prevented",
+  "disposition_rationale": "Added maxDimensionPx and maxSignedCoordinateEdge assumptions to SysML v2, enforced kMaxDimensionPx and INT32_MAX edge checks in all five geometry headers, added ESBMC overflow checks plus host regression assertions, and enabled Vanguard BMC_MISSING_OVERFLOW_CHECK.",
+  "verification_link": "tests/host/TestPhase008Release.cpp",
+  "evidence_refs": [
+    "models/sysml/verification/assumptions.sysml",
+    "include/dreadnought/wm/OutputLayoutGraph.hpp",
+    "include/dreadnought/wm/OutputEvacuation.hpp",
+    "include/dreadnought/wm/PlacementPolicy.hpp",
+    "include/dreadnought/a11y/KeyboardNavigator.hpp",
+    "include/dreadnought/compositor/MultiOutputClipper.hpp",
+    "verification/bmc/KeyboardNavigatorBmc.cpp"
+  ]
+}

@@ -149,7 +149,9 @@ private:
     /// @return True when identifier, badge, chord, and consent are valid.
     [[nodiscard]] static constexpr bool isValidBinding(const ShortcutBinding& binding) noexcept
     {
-        return (binding.consented) && (binding.shortcutId != 0U) && (binding.ownerBadge != 0ULL)
+        const bool ownerKindOk = (binding.ownerKind == ShortcutOwnerKind::Client)
+            || (binding.ownerKind == ShortcutOwnerKind::WindowManager);
+        return ownerKindOk && (binding.consented) && (binding.shortcutId != 0U) && (binding.ownerBadge != 0ULL)
             && isValidChord(binding.chord);
     }
 

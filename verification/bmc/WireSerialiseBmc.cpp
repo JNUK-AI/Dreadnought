@@ -10,8 +10,8 @@ extern "C" unsigned long long __VERIFIER_nondet_ulonglong(void);
 using dreadnought::proto::decodeHeader;
 using dreadnought::proto::DisplayMessageHeader;
 using dreadnought::proto::DisplayOp;
-using dreadnought::proto::encodeHeader;
 using dreadnought::proto::EncodedHeader;
+using dreadnought::proto::encodeHeader;
 using dreadnought::proto::isKnownDisplayOp;
 using dreadnought::proto::kDisplayMaxInlineBytes;
 using dreadnought::proto::kDisplayProtocolVersion;
@@ -21,7 +21,7 @@ int main()
 {
     static_assert(sizeof(DisplayMessageHeader) == 32U);
 
-    DisplayMessageHeader input {};
+    DisplayMessageHeader input { };
     input.magic        = __VERIFIER_nondet_uint();
     input.version      = __VERIFIER_nondet_uint();
     input.flags        = __VERIFIER_nondet_uint();
@@ -29,7 +29,7 @@ int main()
     input.opcode       = __VERIFIER_nondet_ulonglong();
     input.objectId     = __VERIFIER_nondet_ulonglong();
 
-    EncodedHeader wire {};
+    EncodedHeader wire { };
     const bool encoded = encodeHeader(input, wire);
     if (encoded) {
         assert(input.magic == kDisplayWireMagic);
@@ -37,7 +37,7 @@ int main()
         assert(input.payloadBytes <= kDisplayMaxInlineBytes);
         assert(isKnownDisplayOp(input.opcode));
 
-        DisplayMessageHeader roundTrip {};
+        DisplayMessageHeader roundTrip { };
         assert(decodeHeader(wire, roundTrip));
         assert(roundTrip.magic == input.magic);
         assert(roundTrip.version == input.version);

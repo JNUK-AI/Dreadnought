@@ -36,7 +36,11 @@ void handleStopSignal(int) noexcept
         if ((ch < '0') || (ch > '9')) {
             return false;
         }
-        acc = (acc * 10ULL) + static_cast<uint64_t>(ch - '0');
+        const uint64_t digit = static_cast<uint64_t>(ch - '0');
+        if (acc > ((UINT64_MAX - digit) / 10ULL)) {
+            return false;
+        }
+        acc = (acc * 10ULL) + digit;
     }
     outVal = acc;
     return true;

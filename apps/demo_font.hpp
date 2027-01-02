@@ -69,10 +69,17 @@ inline void drawRectBorder(std::span<uint32_t> pixels, uint32_t bufW, uint32_t b
     if ((w == 0U) || (h == 0U) || (thickness == 0U)) {
         return;
     }
-    fillRect(pixels, bufW, bufH, x, y, w, thickness, colour);
-    fillRect(pixels, bufW, bufH, x, y + static_cast<int32_t>(h - thickness), w, thickness, colour);
-    fillRect(pixels, bufW, bufH, x, y, thickness, h, colour);
-    fillRect(pixels, bufW, bufH, x + static_cast<int32_t>(w - thickness), y, thickness, h, colour);
+    const uint32_t clampedT = (thickness < w) ? ((thickness < h) ? thickness : h) : ((w < h) ? w : h);
+    const int64_t bottomY   = static_cast<int64_t>(y) + static_cast<int64_t>(h - clampedT);
+    const int64_t rightX    = static_cast<int64_t>(x) + static_cast<int64_t>(w - clampedT);
+    fillRect(pixels, bufW, bufH, x, y, w, clampedT, colour);
+    if ((bottomY >= INT32_MIN) && (bottomY <= INT32_MAX)) {
+        fillRect(pixels, bufW, bufH, x, static_cast<int32_t>(bottomY), w, clampedT, colour);
+    }
+    fillRect(pixels, bufW, bufH, x, y, clampedT, h, colour);
+    if ((rightX >= INT32_MIN) && (rightX <= INT32_MAX)) {
+        fillRect(pixels, bufW, bufH, static_cast<int32_t>(rightX), y, clampedT, h, colour);
+    }
 }
 
 /// @brief Return a `5x7` row-major glyph bitmap for uppercase ASCII and punctuation.
@@ -205,20 +212,31 @@ inline void drawRectBorder(std::span<uint32_t> pixels, uint32_t bufW, uint32_t b
 inline void drawText(std::span<uint32_t> pixels, uint32_t bufW, uint32_t bufH, int32_t x, int32_t y,
     std::string_view text, uint32_t colour, uint32_t scale = 1U) noexcept
 {
-    const uint32_t s = (scale == 0U) ? 1U : scale;
-    int32_t cursorX  = x;
+    const uint32_t s      = (scale == 0U) ? 1U : scale;
+    const int64_t advance = static_cast<int64_t>(kGlyphWidth + 1U) * static_cast<int64_t>(s);
+    int64_t cursorX       = static_cast<int64_t>(x);
     for (const char ch : text) {
-        const auto rows = glyphRows(ch);
-        for (uint32_t ry = 0U; ry < kGlyphHeight; ++ry) {
-            const uint8_t mask = rows[ry];
-            for (uint32_t rx = 0U; rx < kGlyphWidth; ++rx) {
-                if ((mask & (1U << (kGlyphWidth - 1U - rx))) != 0U) {
-                    fillRect(pixels, bufW, bufH, cursorX + static_cast<int32_t>(rx * s),
-                        y + static_cast<int32_t>(ry * s), s, s, colour);
+        if (cursorX >= static_cast<int64_t>(bufW)) {
+            break;
+        }
+        if ((cursorX + advance) > 0) {
+            const auto rows = glyphRows(ch);
+            for (uint32_t ry = 0U; ry < kGlyphHeight; ++ry) {
+                const uint8_t mask = rows[ry];
+                for (uint32_t rx = 0U; rx < kGlyphWidth; ++rx) {
+                    if ((mask & (1U << (kGlyphWidth - 1U - rx))) != 0U) {
+                        const int64_t px = cursorX + (static_cast<int64_t>(rx) * static_cast<int64_t>(s));
+                        const int64_t py
+                            = static_cast<int64_t>(y) + (static_cast<int64_t>(ry) * static_cast<int64_t>(s));
+                        if ((px >= INT32_MIN) && (px <= INT32_MAX) && (py >= INT32_MIN) && (py <= INT32_MAX)) {
+                            fillRect(
+                                pixels, bufW, bufH, static_cast<int32_t>(px), static_cast<int32_t>(py), s, s, colour);
+                        }
+                    }
                 }
             }
         }
-        cursorX += static_cast<int32_t>((kGlyphWidth + 1U) * s);
+        cursorX += advance;
     }
 }
 

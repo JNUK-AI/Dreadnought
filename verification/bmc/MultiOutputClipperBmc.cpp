@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 4
+// @esbmc-extra-flags: --unwind 4 --overflow-check --unsigned-overflow-check
 // @esbmc-no-irep2-adjust
 #include "dreadnought/compositor/MultiOutputClipper.hpp"
 

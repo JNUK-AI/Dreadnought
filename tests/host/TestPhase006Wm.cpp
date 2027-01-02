@@ -167,6 +167,9 @@ TEST(Phase006Unit, WmSessionAuthorityAndLayoutTransactions)
     LayoutTransaction tx { };
     ASSERT_TRUE(queue.beginTransaction(10ULL, tx));
     EXPECT_FALSE(LayoutTransactionQueue::appendOp(tx, LayoutOp { LayoutOpKind::SetBounds, 0U, 1U, PixelRect32 { } }));
+    EXPECT_FALSE(LayoutTransactionQueue::appendOp(tx, LayoutOp { LayoutOpKind::SetBounds, 11U, 1U, PixelRect32 { } }));
+    EXPECT_FALSE(
+        LayoutTransactionQueue::appendOp(tx, LayoutOp { static_cast<LayoutOpKind>(99U), 11U, 1U, PixelRect32 { } }));
     EXPECT_FALSE(queue.commitTransaction(authority, kWmBadge, 9ULL, tx));
     ASSERT_TRUE(LayoutTransactionQueue::appendOp(
         tx, LayoutOp { LayoutOpKind::SetBounds, 11U, 1U, PixelRect32 { 0, 0, 800U, 600U } }));
@@ -214,6 +217,8 @@ TEST(Phase006Unit, ConfigureNegotiatorAndFocusPolicyToggle)
     EXPECT_EQ(neg.resolveFocusTarget(1U, true), 1U);
     EXPECT_EQ(neg.resolveFocusTarget(99U, true), 0U);
     neg.setFocusPolicyMode(FocusPolicyMode::FocusFollowsPointer);
+    EXPECT_EQ(neg.focusPolicyMode(), FocusPolicyMode::FocusFollowsPointer);
+    neg.setFocusPolicyMode(static_cast<FocusPolicyMode>(99U));
     EXPECT_EQ(neg.focusPolicyMode(), FocusPolicyMode::FocusFollowsPointer);
     EXPECT_EQ(neg.resolveFocusTarget(1U, false), 1U);
 
@@ -337,7 +342,9 @@ TEST(Phase006Unit, HybridWorkspaceTreeAndMonitorWorkspaceMap)
     EXPECT_EQ(tree.layoutVersion(), 1ULL);
 
     EXPECT_FALSE(tree.insertTiled(0U, SplitAxis::Vertical, 500U));
+    EXPECT_FALSE(tree.insertTiled(1U, static_cast<SplitAxis>(99U), 500U));
     EXPECT_FALSE(tree.insertTiled(1U, SplitAxis::Vertical, 50U));
+    EXPECT_EQ(HybridWorkspaceTree::clampSplit(40000000U, 500U), 20000000U);
     EXPECT_FALSE(tree.insertTiled(1U, SplitAxis::Vertical, 950U));
     ASSERT_TRUE(tree.insertTiled(1U, SplitAxis::Vertical, 500U));
     EXPECT_FALSE(tree.insertTiled(1U, SplitAxis::Vertical, 500U));
@@ -490,6 +497,10 @@ TEST(Phase006Unit, PlacementPolicySsdRendererAndSurfaceRolePolicy)
     EXPECT_EQ(SsdRenderer::hitTestChrome(350U, 10U, 400U, metrics), SsdButtonKind::Minimise);
     EXPECT_EQ(SsdRenderer::hitTestChrome(100U, 10U, 400U, metrics), SsdButtonKind::TitleDrag);
     EXPECT_EQ(SsdRenderer::hitTestChrome(10U, 10U, 40U, metrics), SsdButtonKind::TitleDrag);
+    EXPECT_EQ(SsdRenderer::hitTestChrome(30U, 10U, 40U, metrics), SsdButtonKind::Close);
+    SsdChromeMetrics overflowMetrics { };
+    overflowMetrics.buttonSizePx = 0x80000000U;
+    EXPECT_EQ(SsdRenderer::hitTestChrome(5U, 5U, 400U, overflowMetrics), SsdButtonKind::TitleDrag);
 
     SurfaceRolePolicy rolePolicy { };
     EXPECT_EQ(resolveDecorationMode(rolePolicy, RoleNegotiationInput { SurfaceRole::Toplevel, false, false }),

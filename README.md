@@ -9,9 +9,10 @@ The stack replaces legacy `X11` insecurity and monolithic `Wayland` coupling wit
 ## Architectural Principles
 
 - **Compartmentalised `Ring-3` bulkheads:** The minimal display server (`dreadnought-display`), window manager (`dreadnought-wm`), and calibration service (`dreadnought-displaycal`) run in separate processes. Zero code enters `Ring-0`.
-- **Tear-free `VBlank` presentation:** Swapchain leases block in-flight buffer overwrites until vertical blanking retirement. Off-screen `64x64` dirty-tile composition and calibration commit atomically without asynchronous tearing flips.
+- **Hardened host `IPC` boundary:** Unix sockets enforce mode `0600`, same-user peer credentials, `50 ms` timeouts, role-gated opcodes, and verified regular shared-memory objects.
+- **Tear-free `VBlank` presentation:** Swapchain leases block in-flight buffer overwrites until vertical blanking retirement. Off-screen `64x64` dirty-tile composition and calibration skip redundant clean frames, cache decoration chrome, and reject overlapping scanout buffers.
 - **Bounded `3840x2160` (`4K`) transport:** Steady-state frames transmit at most `1` batched `IPC` commit per surface with `wm` off the `60 Hz` hot path. Multi-region buffers join up to `16` segments of at most `4194304 B` each (`67108864 B` ceiling).
-- **Calibrated multi-monitor colour and workspaces:** Untagged surfaces default to `sRGB` and linear-light blending covers `8`-bit and `10`-bit pixels. Monitors boot with an identity table that `displaycal` replaces live per output.
+- **Calibrated multi-monitor colour and workspaces:** Untagged surfaces default to `sRGB` and linear-light blending covers `8`-bit and `10`-bit pixels. Monitors boot with an identity table that `displaycal` replaces live per output, and retention guards preserve updated table payloads across restarts.
 - **Single `IDL` and formal verification:** One authoritative `idl/display.idl` schema drives generated `C++23` bindings and the `displayconf` conformance runner. Every module obeys an acyclic `11`-module `DAG` and `MISRA C++:2023` rules.
 
 ## Build and Verification

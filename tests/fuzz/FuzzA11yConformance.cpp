@@ -69,6 +69,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 
     const std::string_view rawText(reinterpret_cast<const char*>(data), size);
     dreadnought::a11y::SemanticSurfaceTree tree { 99ULL };
+    assert(!tree.upsertSurface(static_cast<uint32_t>(data[0]) + 1U,
+        static_cast<dreadnought::wm::SurfaceRole>(5U + (data[1] % 20U)),
+        dreadnought::proto::PixelRect32 { 0, 0, 640U, 480U }, rawText));
     assert(tree.upsertSurface(static_cast<uint32_t>(data[0]) + 1U, dreadnought::wm::SurfaceRole::Toplevel,
         dreadnought::proto::PixelRect32 { 0, 0, 640U, 480U }, rawText));
     dreadnought::a11y::SemanticSnapshot snap { };
@@ -87,6 +90,17 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     static_cast<void>(
         dreadnought::a11y::OperatorDiagnostics::evaluateCommand(rawText.substr(0U, (size < 16U) ? size : 16U),
             dreadnought::a11y::MonochromeEnvInput { (data[15] & 1U) != 0U ? "1" : "", "", (data[15] & 2U) != 0U }));
+
+    dreadnought::isolation::InputFocusRouter focusRouter { };
+    dreadnought::wm::MonitorWorkspaceMap workspaces { };
+    assert(workspaces.bindMonitor(1U, 1U));
+    dreadnought::a11y::KeyboardNavigator navigator { };
+    assert(navigator.bindSurface(static_cast<uint32_t>(data[0]) + 1U, 1U, moved, 1U));
+    const auto navResult = dreadnought::a11y::dispatchNavCommand(navigator,
+        dreadnought::a11y::NavCommand { dreadnought::a11y::NavActionKind::FocusNext, 1U, 1U, 0, 0, screen },
+        focusRouter, workspaces);
+    assert(navResult.accepted);
+    assert(navResult.focusedSurfaceId == (static_cast<uint32_t>(data[0]) + 1U));
 
     dreadnought::conformance::ConformanceDomain domain { dreadnought::conformance::ConformanceDomain::All };
     static_cast<void>(dreadnought::conformance::ConformanceRunner::parseDomainName(

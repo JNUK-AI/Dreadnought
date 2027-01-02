@@ -31,9 +31,17 @@ struct OutputPlacement {
 /// @satisfies REQ-DS-006-04
 [[nodiscard]] constexpr bool isPlacementValid(const OutputPlacement& placement) noexcept
 {
-    return (placement.outputId != 0U) && proto::isValidScaleMilli(placement.scaleMilli)
-        && (placement.logicalBounds.width >= proto::kMinDimensionPx)
-        && (placement.logicalBounds.height >= proto::kMinDimensionPx);
+    const bool dimsOk = (placement.logicalBounds.width >= proto::kMinDimensionPx)
+        && (placement.logicalBounds.height >= proto::kMinDimensionPx)
+        && (placement.logicalBounds.width <= proto::kMaxDimensionPx)
+        && (placement.logicalBounds.height <= proto::kMaxDimensionPx);
+    const int64_t maxEdge = 2147483647LL;
+    const bool edgesOk
+        = ((static_cast<int64_t>(placement.logicalBounds.x) + static_cast<int64_t>(placement.logicalBounds.width))
+              <= maxEdge)
+        && ((static_cast<int64_t>(placement.logicalBounds.y) + static_cast<int64_t>(placement.logicalBounds.height))
+            <= maxEdge);
+    return (placement.outputId != 0U) && proto::isValidScaleMilli(placement.scaleMilli) && dimsOk && edgesOk;
 }
 
 /// @brief Return true when two monitor rectangles overlap with positive area.

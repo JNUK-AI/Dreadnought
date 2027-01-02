@@ -11,7 +11,7 @@
 namespace dreadnought::isolation {
 
 /// @brief Maximum concurrent intercepted shortcut keys awaiting `KeyUp` consumption.
-inline constexpr size_t kMaxActiveShortcutKeys = 8U;
+inline constexpr size_t kMaxActiveShortcutKeys = kMaxShortcuts;
 
 /// @brief Privacy-preserving shortcut activation notice containing zero raw input fields.
 /// @satisfies REQ-DS-002-05

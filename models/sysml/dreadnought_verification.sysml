@@ -46,8 +46,8 @@ package DreadnoughtVerification {
             smtProof = "verification/smt/REQ-DS-001-02.py";
             tlaModel = "verification/tla/DisplayProtocol.tla";
             runtimeTest = "tests/host/TestPhase004Colour.cpp";
-            testCategories = "unit, system, performance, coverage";
-            testTargets = "unit_colour, system_live_calibration, performance_tile_calibration, coverage_gcov";
+            testCategories = "unit, system, performance, resilience, fuzz, coverage";
+            testTargets = "unit_colour, system_live_calibration, performance_tile_calibration, resilience_calibrator_faults, fuzz_sanitisers, coverage_gcov";
         }
     }
 
@@ -564,8 +564,8 @@ package DreadnoughtVerification {
             component = "include/dreadnought/compositor/BackbufferCompositor.hpp";
             bmcProof = "verification/bmc/BackbufferCompositorBmc.cpp";
             runtimeTest = "tests/host/TestPhase005Compositor.cpp";
-            testCategories = "unit, integration, performance, coverage";
-            testTargets = "unit_compositor, integration_tearfree_multimonitor, performance_compositor_budget, coverage_gcov";
+            testCategories = "unit, integration, performance, security, resilience, fuzz, coverage";
+            testTargets = "unit_compositor, integration_tearfree_multimonitor, performance_compositor_budget, security_swapchain_lease, resilience_hung_resize_matte, fuzz_sanitisers, coverage_gcov";
         }
     }
 
@@ -712,8 +712,8 @@ package DreadnoughtVerification {
             component = "include/dreadnought/wm/OutputLayoutGraph.hpp";
             smtProof = "verification/smt/REQ-DS-006-04.py";
             runtimeTest = "tests/host/TestPhase006Wm.cpp";
-            testCategories = "unit, integration, resilience, coverage";
-            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, coverage_gcov";
+            testCategories = "unit, integration, resilience, fuzz, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, fuzz_sanitisers, coverage_gcov";
         }
     }
 
@@ -808,8 +808,8 @@ package DreadnoughtVerification {
             component = "include/dreadnought/wm/SsdRenderer.hpp";
             smtProof = "verification/smt/REQ-DS-007-04.py";
             runtimeTest = "tests/host/TestPhase006Wm.cpp";
-            testCategories = "unit, integration, resilience, system, coverage";
-            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, system_multimonitor_wm, coverage_gcov";
+            testCategories = "unit, integration, resilience, system, fuzz, coverage";
+            testTargets = "unit_wm, integration_wm_compositor, resilience_wm_evacuation, system_multimonitor_wm, fuzz_sanitisers, coverage_gcov";
         }
     }
 
@@ -856,8 +856,8 @@ package DreadnoughtVerification {
             smtProof = "verification/smt/REQ-DS-008-01.py";
             tlaModel = "verification/tla/DisplayProtocol.tla";
             runtimeTest = "tests/host/TestPhase007Supervision.cpp";
-            testCategories = "unit, security, resilience, coverage";
-            testTargets = "unit_supervision, security_supervisor_auth, resilience_supervision_restarts, coverage_gcov";
+            testCategories = "unit, security, resilience, fuzz, coverage";
+            testTargets = "unit_supervision, security_supervisor_auth, resilience_supervision_restarts, fuzz_sanitisers, coverage_gcov";
         }
     }
 
@@ -922,8 +922,8 @@ package DreadnoughtVerification {
             component = "include/dreadnought/supervision/CalibrationRetentionGuard.hpp";
             smtProof = "verification/smt/REQ-DS-008-05.py";
             runtimeTest = "tests/host/TestPhase007Supervision.cpp";
-            testCategories = "unit, resilience, coverage";
-            testTargets = "unit_supervision, resilience_supervision_restarts, coverage_gcov";
+            testCategories = "unit, security, resilience, fuzz, coverage";
+            testTargets = "unit_supervision, security_supervisor_auth, resilience_supervision_restarts, fuzz_sanitisers, coverage_gcov";
         }
     }
 

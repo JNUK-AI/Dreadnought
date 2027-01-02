@@ -191,7 +191,9 @@ public:
     /// @param mode Requested desktop focus activation policy.
     constexpr void setFocusPolicyMode(FocusPolicyMode mode) noexcept
     {
-        m_focusPolicy = mode;
+        if ((mode == FocusPolicyMode::ClickToFocus) || (mode == FocusPolicyMode::FocusFollowsPointer)) {
+            m_focusPolicy = mode;
+        }
     }
 
     /// @brief Return the active desktop focus activation policy.

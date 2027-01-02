@@ -55,7 +55,7 @@ public:
     /// @return True when stored cleanly within `kMaxEvacuatedSurfaces`.
     [[nodiscard]] constexpr bool trackSurface(const TrackedWindowPlacement& placement) noexcept
     {
-        if ((placement.surfaceId == 0U) || (placement.bounds.width == 0U) || (placement.bounds.height == 0U)) {
+        if ((placement.surfaceId == 0U) || (!isValidBounds(placement.bounds))) {
             return false;
         }
         size_t freeSlot = kMaxEvacuatedSurfaces;
@@ -150,7 +150,7 @@ public:
     /// @return Count of surfaces restored from headless parking.
     [[nodiscard]] constexpr uint32_t restoreParkedToOutput(const OutputPlacement& target) noexcept
     {
-        if ((target.outputId == 0U) || (target.logicalBounds.width == 0U) || (target.logicalBounds.height == 0U)) {
+        if ((target.outputId == 0U) || (!isValidBounds(target.logicalBounds))) {
             return 0U;
         }
         uint32_t restored = 0U;
@@ -173,6 +173,19 @@ public:
     }
 
 private:
+    /// @brief Validate non-empty rectangle extents and signed `32`-bit right/bottom edges.
+    /// @param bounds Candidate rectangle to check.
+    /// @return True when dimensions fit `kMaxDimensionPx` and edges fit in `int32_t`.
+    [[nodiscard]] static constexpr bool isValidBounds(const proto::PixelRect32& bounds) noexcept
+    {
+        const bool dimsOk = (bounds.width > 0U) && (bounds.height > 0U) && (bounds.width <= proto::kMaxDimensionPx)
+            && (bounds.height <= proto::kMaxDimensionPx);
+        const int64_t edge = 2147483647LL;
+        const bool edgeOk  = ((static_cast<int64_t>(bounds.x) + static_cast<int64_t>(bounds.width)) <= edge)
+            && ((static_cast<int64_t>(bounds.y) + static_cast<int64_t>(bounds.height)) <= edge);
+        return dimsOk && edgeOk;
+    }
+
     /// @brief Clamp one surface rectangle inside `outputBounds`.
     /// @param surface Candidate surface bounds.
     /// @param outputBounds Surviving target output bounds.

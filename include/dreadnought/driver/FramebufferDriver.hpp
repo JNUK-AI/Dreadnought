@@ -3,6 +3,7 @@
 #include "dreadnought/driver/ScanoutBackend.hpp"
 #include "dreadnought/proto/OutputGeometryWire.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -65,7 +66,7 @@ public:
         if (info.ringCpl != kUserspaceRingCpl) {
             return DriverStatus::KernelRingRejected;
         }
-        if (!proto::validateOutputMode(info.modeConfig.mode)) {
+        if ((!proto::validateOutputMode(info.modeConfig.mode)) || (!isValidFlipMode(info.modeConfig.flipMode))) {
             return DriverStatus::InvalidMode;
         }
         const uint64_t requiredBytes = static_cast<uint64_t>(info.modeConfig.mode.strideBytes)
@@ -95,7 +96,7 @@ public:
         if (!m_initialised) {
             return FlipResult::DeviceFault;
         }
-        if (!proto::validateOutputMode(config.mode)) {
+        if ((!proto::validateOutputMode(config.mode)) || (!isValidFlipMode(config.flipMode))) {
             return FlipResult::InvalidMode;
         }
         const uint64_t requiredBytes
@@ -119,9 +120,7 @@ public:
         if (pixels.size() != m_requiredBytes) {
             return FlipResult::BufferMismatch;
         }
-        for (size_t i = 0U; i < m_requiredBytes; ++i) {
-            m_framebufferBytes[i] = pixels[i];
-        }
+        std::copy_n(pixels.data(), m_requiredBytes, m_framebufferBytes.data());
         ++m_presentCount;
         return FlipResult::Ok;
     }
@@ -141,6 +140,14 @@ public:
     }
 
 private:
+    /// @brief Return true when `flipMode` names a supported `VBlank` presentation mode.
+    /// @param flipMode Candidate flip mode enumerator.
+    /// @return True for `VBlankAtomic` or `VBlankScanlineFlush`.
+    [[nodiscard]] static constexpr bool isValidFlipMode(FlipMode flipMode) noexcept
+    {
+        return (flipMode == FlipMode::VBlankAtomic) || (flipMode == FlipMode::VBlankScanlineFlush);
+    }
+
     /// @brief Currently active mode and flip configuration.
     OutputModeConfig m_modeConfig { };
     /// @brief Caller-owned `Ring-3` framebuffer byte span.

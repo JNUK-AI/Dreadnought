@@ -48,6 +48,7 @@
 namespace {
 
 constexpr uint32_t kStatusBarHeightPx = 32U;
+constexpr size_t kMaxLivePeers        = 64U;
 
 volatile sig_atomic_t g_stopRequested    = 0;
 volatile sig_atomic_t g_captureRequested = 0;
@@ -65,6 +66,7 @@ void handleCaptureSignal(int) noexcept
 struct PeerState {
     int fd { -1 };
     dreadnought::ipc::PeerCred cred { };
+    bool isClient { false };
     bool isWm { false };
     bool isCalibrator { false };
 };
@@ -89,6 +91,12 @@ struct LiveSurfaceState {
     bool floating { false };
     bool focused { false };
     std::vector<uint32_t> chromePixels { };
+    uint32_t cachedChromeW { 0U };
+    uint32_t cachedChromeH { 0U };
+    uint32_t cachedChromeSurfaceId { 0U };
+    bool cachedChromeFocused { false };
+    bool cachedChromeHighContrast { false };
+    bool cachedChromeFloating { false };
 };
 
 [[nodiscard]] dreadnought::a11y::ThemeProfile makeStandardDemoProfile() noexcept
@@ -200,9 +208,15 @@ public:
         case dreadnought::proto::DisplayOp::LoadCalibrationTable:
             return handleLoadCalibration(peer, req, payload, payloadLen);
         case dreadnought::proto::DisplayOp::RegisterShortcut:
+            if (peer.isClient || peer.isCalibrator) {
+                return replyCode(peer.fd, req.opcode, 1ULL);
+            }
             enqueueShortcut(static_cast<uint32_t>(req.objectId));
             return replyCode(peer.fd, req.opcode, 0ULL);
         case dreadnought::proto::DisplayOp::Shutdown:
+            if (peer.isClient || peer.isCalibrator) {
+                return replyCode(peer.fd, req.opcode, 1ULL);
+            }
             outShutdown = true;
             return replyCode(peer.fd, req.opcode, 0ULL);
         default:
@@ -220,11 +234,12 @@ public:
             m_wmAttachedGen  = 0ULL;
             m_pendingKeyCode = dreadnought::ipc::WmShortcutKey::kKeyNone;
             ++m_layoutRevision;
+            m_sceneDirty = true;
         }
         if (peer.isCalibrator) {
             static_cast<void>(dreadnought::supervision::retainOnCalibratorExit(m_calGuard, m_calMap));
         }
-        if ((!peer.isWm) && (!peer.isCalibrator)) {
+        if (peer.isClient || ((!peer.isWm) && (!peer.isCalibrator))) {
             removeClientSurfacesForFd(peer.fd);
         }
     }
@@ -247,15 +262,17 @@ public:
                 if ((surf.floating != floatingPass) || (surf.workspaceId != m_activeWorkspace)) {
                     continue;
                 }
-                const int32_t x0 = surf.bounds.x;
-                const int32_t y0 = surf.bounds.y;
-                const int32_t x1 = x0 + static_cast<int32_t>(surf.bounds.width);
-                const int32_t y1 = y0 + static_cast<int32_t>(surf.bounds.height);
-                if ((px < x0) || (px >= x1) || (py < y0) || (py >= y1)) {
+                const int64_t x0 = static_cast<int64_t>(surf.bounds.x);
+                const int64_t y0 = static_cast<int64_t>(surf.bounds.y);
+                const int64_t x1 = x0 + static_cast<int64_t>(surf.bounds.width);
+                const int64_t y1 = y0 + static_cast<int64_t>(surf.bounds.height);
+                const int64_t qx = static_cast<int64_t>(px);
+                const int64_t qy = static_cast<int64_t>(py);
+                if ((qx < x0) || (qx >= x1) || (qy < y0) || (qy >= y1)) {
                     continue;
                 }
-                const uint32_t localX = static_cast<uint32_t>(px - x0);
-                const uint32_t localY = static_cast<uint32_t>(py - y0);
+                const uint32_t localX = static_cast<uint32_t>(qx - x0);
+                const uint32_t localY = static_cast<uint32_t>(qy - y0);
                 if (localY < metrics.titleHeightPx) {
                     const auto btn
                         = dreadnought::wm::SsdRenderer::hitTestChrome(localX, localY, surf.bounds.width, metrics);
@@ -331,7 +348,13 @@ public:
         }
         m_frontBuffer.swap(m_backBuffer);
         m_backBufferId = (m_backBufferId == 1U) ? 2U : 1U;
+        m_sceneDirty   = false;
         return true;
+    }
+
+    [[nodiscard]] bool isSceneDirty() const noexcept
+    {
+        return m_sceneDirty;
     }
 
     [[nodiscard]] const uint32_t* frontPixels() const noexcept
@@ -410,6 +433,7 @@ private:
             m_focusedSurfaceId = m_liveSurfaces.empty() ? 0U : m_liveSurfaces.front().surfaceId;
         }
         ++m_layoutRevision;
+        m_sceneDirty = true;
     }
 
     void removeClientSurfacesForFd(int peerFd) noexcept
@@ -448,6 +472,7 @@ private:
         const dreadnought::colour::CalibrationLut lut = buildCalibrationLut(presets[m_calPresetIndex]);
         if (dreadnought::calibrator::bindOutputTable(m_calMap, 1U, m_calAuth, creds, lut)) {
             static_cast<void>(m_calGuard.pinCommittedOutput(m_calMap, 1U));
+            m_sceneDirty = true;
         }
     }
 
@@ -526,21 +551,36 @@ private:
         if (dreadnought::wm::SsdRenderer::allocateChromeSlice(chromeArena, surf.bounds.width, surfMetrics, slice)) {
             const size_t needed
                 = static_cast<size_t>(surf.bounds.width) * static_cast<size_t>(surfMetrics.titleHeightPx);
-            if (surf.chromePixels.size() < needed) {
-                surf.chromePixels.resize(needed, 0xFF000000U);
+            const bool isHc = (m_theme.activeProfile().mode == dreadnought::a11y::ThemeMode::HighContrastZeroMotion);
+            const bool cacheHit = (surf.chromePixels.size() >= needed) && (surf.cachedChromeW == surf.bounds.width)
+                && (surf.cachedChromeH == surfMetrics.titleHeightPx) && (surf.cachedChromeFocused == surf.focused)
+                && (surf.cachedChromeHighContrast == isHc) && (surf.cachedChromeFloating == surf.floating)
+                && (surf.cachedChromeSurfaceId == surf.surfaceId);
+            if (!cacheHit) {
+                if (surf.chromePixels.size() < needed) {
+                    surf.chromePixels.resize(needed, 0xFF000000U);
+                }
+                dreadnought::wm::SsdDecorationTarget decoTarget {
+                    surf.bounds.width,
+                    surfMetrics.titleHeightPx,
+                    surf.focused,
+                    slice,
+                    std::span<uint32_t>(surf.chromePixels.data(), needed),
+                };
+                if (m_ssd.renderDecorationSlice(decoTarget, surfMetrics)) {
+                    const std::string title = "SURF #" + std::to_string(surf.surfaceId)
+                        + (surf.floating ? " [FLOAT]" : " [TILED]") + (surf.focused ? " *" : "");
+                    dreadnought::demo_font::drawText(
+                        decoTarget.pixels, surf.bounds.width, surfMetrics.titleHeightPx, 10, 7, title, 0xFFFFFFFFU, 2U);
+                    surf.cachedChromeW            = surf.bounds.width;
+                    surf.cachedChromeH            = surfMetrics.titleHeightPx;
+                    surf.cachedChromeFocused      = surf.focused;
+                    surf.cachedChromeHighContrast = isHc;
+                    surf.cachedChromeFloating     = surf.floating;
+                    surf.cachedChromeSurfaceId    = surf.surfaceId;
+                }
             }
-            dreadnought::wm::SsdDecorationTarget decoTarget {
-                surf.bounds.width,
-                surfMetrics.titleHeightPx,
-                surf.focused,
-                slice,
-                std::span<uint32_t>(surf.chromePixels.data(), needed),
-            };
-            if (m_ssd.renderDecorationSlice(decoTarget, surfMetrics)) {
-                const std::string title = "SURF #" + std::to_string(surf.surfaceId)
-                    + (surf.floating ? " [FLOAT]" : " [TILED]") + (surf.focused ? " *" : "");
-                dreadnought::demo_font::drawText(
-                    decoTarget.pixels, surf.bounds.width, surfMetrics.titleHeightPx, 10, 7, title, 0xFFFFFFFFU, 2U);
+            if (surf.cachedChromeW == surf.bounds.width) {
                 layers[layerCount++] = dreadnought::compositor::SurfaceLayerView {
                     std::span<const uint32_t>(surf.chromePixels.data(), needed),
                     surf.bounds.width,
@@ -614,6 +654,9 @@ private:
 
     [[nodiscard]] bool handleQuerySemanticTree(const PeerState& peer, uint64_t opcode) noexcept
     {
+        if (!peer.isWm) {
+            return replyCode(peer.fd, opcode, 1ULL);
+        }
         dreadnought::ipc::SceneSnapshotPayload snap { };
         snap.outputWidthPx    = m_outWidth;
         snap.outputHeightPx   = m_outHeight;
@@ -675,8 +718,11 @@ private:
         return derived;
     }
 
-    [[nodiscard]] bool handleCreateSurface(const PeerState& peer, uint64_t opcode) noexcept
+    [[nodiscard]] bool handleCreateSurface(PeerState& peer, uint64_t opcode) noexcept
     {
+        if (peer.isWm || peer.isCalibrator) {
+            return replyCode(peer.fd, opcode, 0ULL);
+        }
         const uint64_t badge = dreadnought::ipc::makeClientBadge(peer.cred);
         dreadnought::isolation::CapabilityDescriptor desc { };
         if (m_surfaces.createSurface(badge, dreadnought::isolation::kAllRightsMask, desc)
@@ -718,7 +764,9 @@ private:
             m_focusedSurfaceId = surfId;
         }
         m_liveSurfaces.push_back(std::move(live));
+        peer.isClient = true;
         ++m_layoutRevision;
+        m_sceneDirty = true;
         return replyCode(peer.fd, opcode, static_cast<uint64_t>(surfId));
     }
 
@@ -754,19 +802,17 @@ private:
         }
 
         if (payloadLen > 0U) {
-            std::string shmName(reinterpret_cast<const char*>(payload.data()), payloadLen);
-            if (!shmName.empty() && (shmName.front() == '/')) {
-                const int shmFd = shm_open(shmName.c_str(), O_RDONLY, 0);
-                if (shmFd < 0) {
-                    return replyCode(peer.fd, req.opcode, 1ULL);
-                }
-                void* mapped = mmap(nullptr, 64U, PROT_READ, MAP_SHARED, shmFd, 0);
-                static_cast<void>(close(shmFd));
-                if (mapped == MAP_FAILED) {
-                    return replyCode(peer.fd, req.opcode, 1ULL);
-                }
-                static_cast<void>(munmap(mapped, 64U));
+            const std::string_view shmName(reinterpret_cast<const char*>(payload.data()), payloadLen);
+            const int shmFd = dreadnought::ipc::openVerifiedReadOnlyShm(shmName, peer.cred.uid, 64U);
+            if (shmFd < 0) {
+                return replyCode(peer.fd, req.opcode, 1ULL);
             }
+            void* mapped = mmap(nullptr, 64U, PROT_READ, MAP_SHARED, shmFd, 0);
+            static_cast<void>(close(shmFd));
+            if (mapped == MAP_FAILED) {
+                return replyCode(peer.fd, req.opcode, 1ULL);
+            }
+            static_cast<void>(munmap(mapped, 64U));
         }
         return replyCode(peer.fd, req.opcode, 0ULL);
     }
@@ -776,7 +822,9 @@ private:
     {
         LiveSurfaceState* live = findLiveSurface(surfId);
         if ((live == nullptr) || (frame.widthPx == 0U) || (frame.heightPx == 0U)
-            || (frame.stridePixels < frame.widthPx)) {
+            || (frame.widthPx > dreadnought::proto::kMaxDimensionPx)
+            || (frame.heightPx > dreadnought::proto::kMaxDimensionPx) || (frame.stridePixels < frame.widthPx)
+            || (frame.stridePixels > (dreadnought::proto::kMaxDimensionPx * 2U))) {
             return replyCode(peer.fd, opcode, 1ULL);
         }
         const uint64_t neededBytes
@@ -789,7 +837,7 @@ private:
         std::memcpy(safeName, frame.shmName, sizeof(safeName));
         safeName[sizeof(safeName) - 1U] = '\0';
         const std::string shmName(safeName);
-        if (shmName.empty() || (shmName.front() != '/')) {
+        if (!dreadnought::ipc::isValidShmName(shmName)) {
             return replyCode(peer.fd, opcode, 1ULL);
         }
         size_t matchedSlot = 2U;
@@ -804,7 +852,7 @@ private:
             const size_t replaceSlot
                 = (live->shmSlots[live->activeSlot].ptr == nullptr) ? live->activeSlot : (1U - live->activeSlot);
             unmapSlot(live->shmSlots[replaceSlot]);
-            const int shmFd = shm_open(shmName.c_str(), O_RDONLY, 0);
+            const int shmFd = dreadnought::ipc::openVerifiedReadOnlyShm(shmName, peer.cred.uid, mapLen);
             if (shmFd < 0) {
                 return replyCode(peer.fd, opcode, 1ULL);
             }
@@ -821,6 +869,7 @@ private:
         live->bufHeight  = frame.heightPx;
         live->bufStride  = frame.stridePixels;
         live->frameSeq   = frame.frameSeq;
+        m_sceneDirty     = true;
 
         dreadnought::calibrator::CalibrationSnapshot calSnap { };
         static_cast<void>(dreadnought::calibrator::lookupOutputTable(m_calMap, 1U, calSnap));
@@ -852,6 +901,9 @@ private:
 
     [[nodiscard]] bool handleAttachWm(PeerState& peer, uint64_t opcode) noexcept
     {
+        if (peer.isClient || peer.isCalibrator) {
+            return replyCode(peer.fd, opcode, 1ULL);
+        }
         const uint64_t wmBadge = resolveWmBadge(peer.cred);
         const uint64_t nextGen = ++m_wmGenCounter;
         const auto wmCap       = dreadnought::isolation::mintDescriptor(1U, nextGen, wmBadge,
@@ -864,6 +916,7 @@ private:
         peer.isWm       = true;
         m_wmAttachedGen = nextGen;
         ++m_layoutRevision;
+        m_sceneDirty = true;
         return replyCode(peer.fd, opcode, nextGen);
     }
 
@@ -946,13 +999,15 @@ private:
         for (size_t i = 0U; i < count; ++i) {
             const auto& entry      = update.surfaces[i];
             LiveSurfaceState* live = findLiveSurface(entry.surfaceId);
-            if (live == nullptr) {
+            if ((live == nullptr) || (entry.width == 0U) || (entry.height == 0U)) {
                 continue;
             }
-            live->bounds      = dreadnought::proto::PixelRect32 { entry.x, entry.y, entry.width, entry.height };
-            live->workspaceId = entry.workspaceId;
-            live->floating    = (entry.floating != 0U);
-            live->focused     = (entry.surfaceId == update.focusedSurfaceId) || (entry.focused != 0U);
+            const uint32_t clampedW = std::min(entry.width, m_outWidth);
+            const uint32_t clampedH = std::min(entry.height, m_outHeight);
+            live->bounds            = dreadnought::proto::PixelRect32 { entry.x, entry.y, clampedW, clampedH };
+            live->workspaceId       = entry.workspaceId;
+            live->floating          = (entry.floating != 0U);
+            live->focused           = (entry.surfaceId == update.focusedSurfaceId) || (entry.focused != 0U);
             dreadnought::supervision::SurvivingSurfaceRecord rec { };
             if (m_survival.findSurface(entry.surfaceId, rec)) {
                 rec.lastLatchedBounds = live->bounds;
@@ -964,11 +1019,15 @@ private:
             removeSurfaceById(update.closeSurfaceId);
         }
         ++m_layoutRevision;
+        m_sceneDirty = true;
     }
 
     [[nodiscard]] bool handleLoadCalibration(PeerState& peer, const dreadnought::proto::DisplayMessageHeader& req,
         const std::array<uint8_t, dreadnought::proto::kDisplayMaxInlineBytes>& payload, size_t payloadLen) noexcept
     {
+        if (peer.isClient || peer.isWm) {
+            return replyCode(peer.fd, req.opcode, 0ULL);
+        }
         const uint64_t calBadge = resolveCalBadge(peer.cred);
         const uint32_t outId    = (req.objectId == 0ULL) ? 1U : static_cast<uint32_t>(req.objectId);
         const auto calCap       = dreadnought::isolation::mintDescriptor(2U, 1ULL, calBadge,
@@ -983,6 +1042,7 @@ private:
         }
         peer.isCalibrator = true;
         static_cast<void>(m_calGuard.pinCommittedOutput(m_calMap, outId));
+        m_sceneDirty = true;
         dreadnought::calibrator::CalibrationSnapshot snap { };
         static_cast<void>(dreadnought::calibrator::lookupOutputTable(m_calMap, outId, snap));
         return replyCode(peer.fd, req.opcode, snap.generation);
@@ -1001,6 +1061,7 @@ private:
     uint32_t m_calPresetIndex { 0U };
     uint32_t m_backBufferId { 2U };
     uint64_t m_frameSeq { 1ULL };
+    bool m_sceneDirty { true };
     std::vector<uint32_t> m_frontBuffer { };
     std::vector<uint32_t> m_backBuffer { };
     std::vector<dreadnought::proto::PixelRect32> m_dirtyTiles { };
@@ -1034,7 +1095,11 @@ bool parseU64(std::string_view text, uint64_t& outVal) noexcept
         if ((ch < '0') || (ch > '9')) {
             return false;
         }
-        acc = (acc * 10ULL) + static_cast<uint64_t>(ch - '0');
+        const uint64_t digit = static_cast<uint64_t>(ch - '0');
+        if (acc > ((UINT64_MAX - digit) / 10ULL)) {
+            return false;
+        }
+        acc = (acc * 10ULL) + digit;
     }
     outVal = acc;
     return true;
@@ -1114,7 +1179,7 @@ void pollSdlEvents(DisplayServer& server) noexcept
 
 void writeFrontBufferPpm(DisplayServer& server, const std::string& path)
 {
-    if (!server.renderCompositeFrame()) {
+    if (server.isSceneDirty() && (!server.renderCompositeFrame())) {
         return;
     }
     const uint32_t w   = server.outputWidth();
@@ -1259,14 +1324,23 @@ int main(int argc, char** argv)
         int pollTimeoutMs = 100;
         if (windowMode) {
             const auto rem = nextPresent - std::chrono::steady_clock::now();
-            pollTimeoutMs  = (rem > std::chrono::milliseconds(1)) ? 1 : 0;
+            const auto ms  = std::chrono::duration_cast<std::chrono::milliseconds>(rem).count();
+            pollTimeoutMs  = (ms > 0) ? static_cast<int>(std::min<int64_t>(ms, 8)) : 0;
         }
         const int ready = poll(fds.data(), static_cast<nfds_t>(fds.size()), pollTimeoutMs);
         if (ready > 0) {
             if ((fds[0].revents & POLLIN) != 0) {
-                const int clientFd = accept(listenFd, nullptr, nullptr);
+                const int clientFd = accept4(listenFd, nullptr, nullptr, SOCK_CLOEXEC);
                 if (clientFd >= 0) {
-                    peers.push_back(PeerState { clientFd, dreadnought::ipc::readPeerCred(clientFd), false, false });
+                    const auto cred          = dreadnought::ipc::readPeerCred(clientFd);
+                    const bool sameUid       = cred.valid && (cred.uid == static_cast<uint32_t>(getuid()));
+                    const bool underCapacity = (peers.size() < kMaxLivePeers);
+                    if (sameUid && underCapacity) {
+                        dreadnought::ipc::configurePeerTimeouts(clientFd, 50U);
+                        peers.push_back(PeerState { clientFd, cred, false, false, false });
+                    } else {
+                        static_cast<void>(close(clientFd));
+                    }
                 }
             }
             for (size_t i = peers.size(); i > 0U; --i) {
@@ -1297,7 +1371,7 @@ int main(int argc, char** argv)
                 if ((now - nextPresent) > std::chrono::milliseconds(33)) {
                     nextPresent = now + kFramePeriod;
                 }
-                if (server.renderCompositeFrame()) {
+                if (server.isSceneDirty() && server.renderCompositeFrame()) {
                     static_cast<void>(SDL_UpdateTexture(sdlTexture, nullptr, server.frontPixels(),
                         static_cast<int>(server.outputWidth() * sizeof(uint32_t))));
                     static_cast<void>(SDL_RenderClear(sdlRenderer));

@@ -131,6 +131,11 @@ TEST(Phase003Unit, FrameBatchSingleCommitPerFrameAndValidation)
     EXPECT_EQ(
         batch.appendCommand(BatchCommand { BatchCommandKind::SetOpaqueRegion, 0U, DamageRect { 0U, 0U, 64U, 64U } }),
         BatchCommitStatus::Ok);
+    EXPECT_EQ(
+        batch.appendCommand(BatchCommand { BatchCommandKind::SetOpaqueRegion, 0U, DamageRect { 0U, 0U, 0U, 64U } }),
+        BatchCommitStatus::InvalidDamage);
+    EXPECT_EQ(batch.appendCommand(BatchCommand { static_cast<BatchCommandKind>(99U), 0U, DamageRect { } }),
+        BatchCommitStatus::InvalidDamage);
     EXPECT_EQ(batch.commandCount(), 3U);
     EXPECT_EQ(batch.damageCount(), 1U);
     EXPECT_EQ(batch.commitFrame(msg), BatchCommitStatus::Ok);
@@ -168,6 +173,12 @@ TEST(Phase003Unit, SharedBufferAndSubRegionArenaBounds)
     EXPECT_FALSE(buf.bind(badDesc, mem));
     badDesc.strideBytes = 16U;
     badDesc.byteOffset  = 500U;
+    EXPECT_FALSE(buf.bind(badDesc, mem));
+    badDesc.byteOffset = 0U;
+    badDesc.format     = static_cast<PixelFormat>(99U);
+    EXPECT_FALSE(buf.bind(badDesc, mem));
+    badDesc.format     = PixelFormat::A8R8G8B8;
+    badDesc.accessMode = static_cast<BufferAccessMode>(99U);
     EXPECT_FALSE(buf.bind(badDesc, mem));
 
     const SharedBufferDesc good { 1U, 4U, 4U, 16U, 0U, PixelFormat::A8R8G8B8, BufferAccessMode::ReadWrite };
@@ -243,6 +254,7 @@ TEST(Phase003Unit, MultiRegionLayoutValidationAndSpanResolution)
     MultiRegionBuffer buf { };
     EXPECT_FALSE(buf.configureLayout(0U, 4U, 16U, 1U, PixelFormat::A8R8G8B8));
     EXPECT_FALSE(buf.configureLayout(20000U, 4U, 80000U, 1U, PixelFormat::A8R8G8B8));
+    EXPECT_FALSE(buf.configureLayout(4U, 4U, 16U, 1U, static_cast<PixelFormat>(99U)));
     EXPECT_FALSE(buf.configureLayout(4U, 4U, 8U, 1U, PixelFormat::A8R8G8B8));
     EXPECT_FALSE(buf.configureLayout(4U, 4U, 16U, kMaxSegmentsPerFrame + 1U, PixelFormat::A8R8G8B8));
 

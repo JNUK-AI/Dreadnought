@@ -356,6 +356,10 @@ TEST(Phase005Unit, OutputTimelineAndMultiOutputClipperBounds)
     ASSERT_TRUE(MultiOutputClipper::tileAt(batch, 0U, tile));
     EXPECT_EQ(tile.width, 64U);
     EXPECT_EQ(clipper.clippedBatches(), 1ULL);
+    ClippedTileBatch rejectedBatch { };
+    EXPECT_FALSE(clipSurfaceToOutput(clipper, PixelRect32 { 0, 0, 100U, 100U },
+        OutputClipViewport { 1U, PixelRect32 { 2147483600, 0, 100U, 100U }, 1920U, 1080U, 1000U, 1ULL },
+        rejectedBatch));
 }
 
 TEST(Phase005Integration, MixedRefresh60HzAnd120HzIndependentFlips)
@@ -667,6 +671,30 @@ TEST(Phase005Security, BackbufferAliasingLiveScanoutFailsClosed)
         DirtyTileBatchInput { std::span<const SurfaceLayerView>(layers.data(), layers.size()),
             std::span<const PixelRect32>(tiles.data(), tiles.size()), &calSnap, 1ULL },
         out));
+
+    BackbufferTarget lowerAlias { 1U, std::span<uint32_t>(shared.data() + 100U, shared.size() - 100U), shared.data(),
+        64U, 62U, 64U };
+    EXPECT_FALSE(compositeDirtyTiles(comp, lowerAlias,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(layers.data(), layers.size()),
+            std::span<const PixelRect32>(tiles.data(), tiles.size()), &calSnap, 1ULL },
+        out));
+
+    std::vector<SurfaceLayerView> badEncLayers {
+        SurfaceLayerView { std::span<const uint32_t>(src.data(), src.size()), 64U, 64U, 64U, 0, 0,
+            static_cast<PixelEncodingKind>(99U), true },
+    };
+    BackbufferTarget cleanTarget { 1U, std::span<uint32_t>(shared.data(), shared.size()), nullptr, 64U, 64U, 64U };
+    EXPECT_FALSE(compositeDirtyTiles(comp, cleanTarget,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(badEncLayers.data(), badEncLayers.size()),
+            std::span<const PixelRect32>(tiles.data(), tiles.size()), &calSnap, 1ULL },
+        out));
+
+    std::vector<PixelRect32> dupTiles { PixelRect32 { 0, 0, 64U, 64U }, PixelRect32 { 0, 0, 64U, 64U } };
+    EXPECT_FALSE(compositeDirtyTiles(comp, cleanTarget,
+        DirtyTileBatchInput { std::span<const SurfaceLayerView>(layers.data(), layers.size()),
+            std::span<const PixelRect32>(dupTiles.data(), dupTiles.size()), &calSnap, 1ULL },
+        out));
+    EXPECT_EQ(shared[0], 0xDEADBEEFU);
 }
 
 TEST(Phase005Fault, HungClientResizeExpiresAt100MsToMatteFallback)

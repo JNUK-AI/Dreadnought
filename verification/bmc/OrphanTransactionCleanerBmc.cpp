@@ -39,12 +39,10 @@ int main()
     assert(negotiator.receiveAckConfigure(dreadnought::wm::AckConfigureEvent { 22U, 3ULL, 900U, 700U }));
 
     dreadnought::supervision::SessionSurvivalTable survival { };
-    const dreadnought::isolation::CapabilityDescriptor cap11
-        = dreadnought::isolation::mintDescriptor(0U, 1ULL, 100ULL, dreadnought::isolation::kRightRead,
-            dreadnought::isolation::ObjectKind::Surface);
-    const dreadnought::isolation::CapabilityDescriptor cap22
-        = dreadnought::isolation::mintDescriptor(1U, 2ULL, 101ULL, dreadnought::isolation::kRightRead,
-            dreadnought::isolation::ObjectKind::Surface);
+    const dreadnought::isolation::CapabilityDescriptor cap11 = dreadnought::isolation::mintDescriptor(
+        0U, 1ULL, 100ULL, dreadnought::isolation::kRightRead, dreadnought::isolation::ObjectKind::Surface);
+    const dreadnought::isolation::CapabilityDescriptor cap22 = dreadnought::isolation::mintDescriptor(
+        1U, 2ULL, 101ULL, dreadnought::isolation::kRightRead, dreadnought::isolation::ObjectKind::Surface);
     assert(survival.recordClientSurface(dreadnought::supervision::SurvivingSurfaceRecord {
         11U, cap11, 1U, 1U, dreadnought::proto::PixelRect32 { 0, 0, 640U, 480U }, 1ULL, 1U, 1U, false, true }));
     assert(survival.recordClientSurface(dreadnought::supervision::SurvivingSurfaceRecord {

@@ -367,6 +367,21 @@ TEST(Phase007Unit, CalibrationRetentionGuardPinsTablesAcrossCalibratorRestarts)
     EXPECT_FALSE(guard.verifyRetentionAfterRestart(calMap));
     const RetentionSummary broken = retainOnCalibratorExit(guard, calMap);
     EXPECT_FALSE(broken.allGenerationsIntact);
+
+    // Updating output 1 to a non-identity LUT before exit must refresh the pinned payload.
+    CalibrationLut warmLut = makeIdentityTable();
+    warmLut.vcgtRed[10]    = 42U;
+    ASSERT_TRUE(bindOutputTable(calMap, 1U, calAuth, creds, warmLut));
+    ASSERT_TRUE(guard.pinCommittedOutput(calMap, 1U));
+    CalibrationLut hotterLut = makeIdentityTable();
+    hotterLut.vcgtRed[10]    = 99U;
+    ASSERT_TRUE(bindOutputTable(calMap, 1U, calAuth, creds, hotterLut));
+    EXPECT_TRUE(retainOnCalibratorExit(guard, calMap).allGenerationsIntact);
+    ASSERT_TRUE(clearOutputTable(calMap, 1U));
+    EXPECT_EQ(guard.restorePinnedOutputs(calMap, calAuth, creds), 1U);
+    CalibrationSnapshot restored { };
+    ASSERT_TRUE(lookupOutputTable(calMap, 1U, restored));
+    EXPECT_EQ(restored.table.vcgtRed[10], 99U);
 }
 
 TEST(Phase007Integration, HotSwapReplacementWmAdoptsLiveSurfacesWithZeroStaleSerials)
@@ -625,6 +640,14 @@ TEST(Phase007Fault, CrashLoopExhaustsBackoffBudgetAndHaltsInFailedState)
     EXPECT_EQ(
         requestSupervisedRestart(supervisor, kSupervisorBadge, supCap, SupervisedRole::WindowManager, 1050ULL).decision,
         SupervisorDecision::DeniedBackoffActive);
+    EXPECT_TRUE(supervisor.markHealthyAfterRecovery(kSupervisorBadge, supCap, SupervisedRole::WindowManager));
+    EXPECT_EQ(
+        requestSupervisedRestart(supervisor, kSupervisorBadge, supCap, SupervisedRole::WindowManager, UINT64_MAX - 10U)
+            .decision,
+        SupervisorDecision::Scheduled);
+    SupervisedSlotState satSlot { };
+    ASSERT_TRUE(supervisor.inspectSlot(SupervisedRole::WindowManager, satSlot));
+    EXPECT_EQ(satSlot.nextAllowedRestartMs, UINT64_MAX);
 }
 
 TEST(Phase007Fault, ZeroSurvivingSurfacesAndCapacityBoundariesRecoverCleanly)

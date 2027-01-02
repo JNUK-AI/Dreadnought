@@ -305,7 +305,7 @@ private:
         ++slot.totalRestarts;
         ++m_totalRestarts;
         slot.lastBackoffMs        = delayMs;
-        slot.nextAllowedRestartMs = nowMs + delayMs;
+        slot.nextAllowedRestartMs = (delayMs <= (UINT64_MAX - nowMs)) ? (nowMs + delayMs) : UINT64_MAX;
         slot.state                = ServiceLifecycleState::BackoffPending;
         return RestartSchedule {
             SupervisorDecision::Scheduled,

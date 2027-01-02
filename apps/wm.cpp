@@ -15,7 +15,6 @@
 #include <string_view>
 #include <unistd.h>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -40,14 +39,20 @@ public:
     [[nodiscard]] bool syncAndMaybeBuildUpdate(const dreadnought::ipc::SceneSnapshotPayload& snap,
         dreadnought::ipc::LayoutUpdatePayload& outUpdate, bool& outChanged)
     {
-        outChanged       = false;
-        const auto area  = usableArea(snap.outputWidthPx, snap.outputHeightPx);
-        const size_t cnt = std::min(static_cast<size_t>(snap.surfaceCount), dreadnought::ipc::kMaxWireSurfaces);
+        outChanged = false;
+        if ((!m_firstSync) && (snap.layoutRevision == m_lastLayoutRevision)
+            && (snap.pendingKeyCode == dreadnought::ipc::WmShortcutKey::kKeyNone)) {
+            return true;
+        }
+        m_lastLayoutRevision = snap.layoutRevision;
+        const auto area      = usableArea(snap.outputWidthPx, snap.outputHeightPx);
+        const size_t cnt     = std::min(static_cast<size_t>(snap.surfaceCount), dreadnought::ipc::kMaxWireSurfaces);
 
-        std::unordered_set<uint32_t> liveIds { };
+        std::array<uint32_t, dreadnought::ipc::kMaxWireSurfaces> liveIds { };
+        size_t liveCount = 0U;
         for (size_t i = 0U; i < cnt; ++i) {
-            const auto& entry = snap.surfaces[i];
-            liveIds.insert(entry.surfaceId);
+            const auto& entry    = snap.surfaces[i];
+            liveIds[liveCount++] = entry.surfaceId;
             if (!m_surfaceWs.contains(entry.surfaceId)) {
                 const uint32_t targetWs      = ((entry.workspaceId >= 1U) && (entry.workspaceId <= kWorkspaceCount))
                     ? entry.workspaceId
@@ -69,7 +74,14 @@ public:
         }
 
         for (auto it = m_surfaceWs.begin(); it != m_surfaceWs.end();) {
-            if (!liveIds.contains(it->first)) {
+            bool found = false;
+            for (size_t i = 0U; i < liveCount; ++i) {
+                if (liveIds[i] == it->first) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
                 const uint32_t ws = it->second;
                 removeFromTree(ws, it->first);
                 if (m_focusedId == it->first) {
@@ -401,6 +413,7 @@ private:
     uint32_t m_layoutMode { 0U };
     uint32_t m_splitRatio { 500U };
     uint32_t m_focusedId { 0U };
+    uint32_t m_lastLayoutRevision { 0U };
     bool m_highContrast { false };
     bool m_firstSync { true };
 };

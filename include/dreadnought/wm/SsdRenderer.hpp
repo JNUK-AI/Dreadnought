@@ -120,19 +120,24 @@ public:
         if ((localX >= widthPx) || (localY >= metrics.titleHeightPx)) {
             return SsdButtonKind::None;
         }
-        const uint32_t btn = metrics.buttonSizePx;
-        if (widthPx >= (btn * 3U)) {
-            if (localX >= (widthPx - btn)) {
+        const uint64_t btn64 = static_cast<uint64_t>(metrics.buttonSizePx);
+        const uint64_t w64   = static_cast<uint64_t>(widthPx);
+        const uint64_t x64   = static_cast<uint64_t>(localX);
+        if ((btn64 > 0ULL) && (w64 >= (btn64 * 3ULL))) {
+            if (x64 >= (w64 - btn64)) {
                 return SsdButtonKind::Close;
-            } else if (localX >= (widthPx - (btn * 2U))) {
+            } else if (x64 >= (w64 - (btn64 * 2ULL))) {
                 return SsdButtonKind::Maximise;
-            } else if (localX >= (widthPx - (btn * 3U))) {
+            } else if (x64 >= (w64 - (btn64 * 3ULL))) {
                 return SsdButtonKind::Minimise;
             } else {
                 return SsdButtonKind::TitleDrag;
             }
+        } else if ((btn64 > 0ULL) && (w64 >= btn64) && (x64 >= (w64 - btn64))) {
+            return SsdButtonKind::Close;
+        } else {
+            return SsdButtonKind::TitleDrag;
         }
-        return SsdButtonKind::TitleDrag;
     }
 
     /// @brief Return cumulative count of rendered `SSD` chrome slices.
@@ -150,11 +155,16 @@ private:
     static constexpr void drawChromeRows(
         SsdDecorationTarget& target, const SsdChromeMetrics& metrics, uint32_t fillColour) noexcept
     {
+        const uint64_t border64 = static_cast<uint64_t>(metrics.borderWidthPx);
+        const uint64_t height64 = static_cast<uint64_t>(target.heightPx);
+        const uint64_t width64  = static_cast<uint64_t>(target.widthPx);
         for (uint32_t y = 0U; y < target.heightPx; ++y) {
-            const bool isBorderY = (y < metrics.borderWidthPx) || ((y + metrics.borderWidthPx) >= target.heightPx);
+            const uint64_t y64   = static_cast<uint64_t>(y);
+            const bool isBorderY = (y64 < border64) || ((y64 + border64) >= height64);
             const size_t rowOff  = static_cast<size_t>(y) * static_cast<size_t>(target.widthPx);
             for (uint32_t x = 0U; x < target.widthPx; ++x) {
-                const bool isBorderX = (x < metrics.borderWidthPx) || ((x + metrics.borderWidthPx) >= target.widthPx);
+                const uint64_t x64        = static_cast<uint64_t>(x);
+                const bool isBorderX      = (x64 < border64) || ((x64 + border64) >= width64);
                 target.pixels[rowOff + x] = (isBorderY || isBorderX)
                     ? metrics.borderColour
                     : chooseInteriorColour(x, target.widthPx, metrics, fillColour);
@@ -171,18 +181,20 @@ private:
     [[nodiscard]] static constexpr uint32_t chooseInteriorColour(
         uint32_t x, uint32_t widthPx, const SsdChromeMetrics& metrics, uint32_t fillColour) noexcept
     {
-        const uint32_t btn = metrics.buttonSizePx;
-        if ((btn > 0U) && (widthPx >= (btn * 3U))) {
-            if (x >= (widthPx - btn)) {
+        const uint64_t btn64 = static_cast<uint64_t>(metrics.buttonSizePx);
+        const uint64_t w64   = static_cast<uint64_t>(widthPx);
+        const uint64_t x64   = static_cast<uint64_t>(x);
+        if ((btn64 > 0ULL) && (w64 >= (btn64 * 3ULL))) {
+            if (x64 >= (w64 - btn64)) {
                 return metrics.closeColour;
             }
-            if (x >= (widthPx - (btn * 2U))) {
+            if (x64 >= (w64 - (btn64 * 2ULL))) {
                 return metrics.borderColour;
             }
-            if (x >= (widthPx - (btn * 3U))) {
+            if (x64 >= (w64 - (btn64 * 3ULL))) {
                 return (metrics.inactiveTitleColour ^ 0x00181818U) | 0xFF000000U;
             }
-        } else if ((btn > 0U) && (widthPx >= btn) && (x >= (widthPx - btn))) {
+        } else if ((btn64 > 0ULL) && (w64 >= btn64) && (x64 >= (w64 - btn64))) {
             return metrics.closeColour;
         } else {
             return fillColour;

@@ -61,6 +61,17 @@ int main()
     };
     assert(!compositeDirtyTiles(compositor, aliasedTarget, input, outFrame));
 
+    alignas(8) std::array<uint32_t, 3U> overlapBuf { 0U, 0U, 0U };
+    BackbufferTarget lowerOverlapTarget {
+        1U,
+        std::span<uint32_t>(overlapBuf.data() + 1U, 2U),
+        overlapBuf.data(),
+        1U,
+        2U,
+        1U,
+    };
+    assert(!compositeDirtyTiles(compositor, lowerOverlapTarget, input, outFrame));
+
     BackbufferTarget goodTarget {
         1U,
         std::span<uint32_t>(backbuffer.data(), backbuffer.size()),
@@ -72,7 +83,12 @@ int main()
     input.calibration = nullptr;
     assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
 
+    layers[0].encoding  = static_cast<dreadnought::colour::PixelEncodingKind>(99U);
     input.calibration   = &kCal;
+    input.frameSequence = 1ULL;
+    assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
+    layers[0].encoding = dreadnought::colour::PixelEncodingKind::A8R8G8B8;
+
     input.frameSequence = 0ULL;
     assert(!compositeDirtyTiles(compositor, goodTarget, input, outFrame));
 

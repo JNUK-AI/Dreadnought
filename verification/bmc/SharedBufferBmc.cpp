@@ -38,9 +38,7 @@ int main()
         assert(probe.byteLength() <= kMaxSharedRegionBytes);
     }
 
-    const SharedBufferDesc validDesc {
-        2U, 4U, 4U, 16U, 0U, PixelFormat::A8R8G8B8, BufferAccessMode::ReadWrite
-    };
+    const SharedBufferDesc validDesc { 2U, 4U, 4U, 16U, 0U, PixelFormat::A8R8G8B8, BufferAccessMode::ReadWrite };
     SharedBuffer buffer { };
     assert(buffer.bind(validDesc, span));
 

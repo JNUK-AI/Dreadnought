@@ -85,7 +85,38 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     assert(calMap.registerOutput(outId));
     dreadnought::supervision::CalibrationRetentionGuard calGuard { };
     assert(calGuard.pinCommittedOutput(calMap, outId));
+    dreadnought::calibrator::CalibrationAuthority calAuth { kCalBadge };
+    const auto calCap = dreadnought::isolation::mintDescriptor(0U, 3ULL, kCalBadge,
+        dreadnought::isolation::kRightWrite | dreadnought::isolation::kRightManage,
+        dreadnought::isolation::ObjectKind::Calibrator);
+    const dreadnought::calibrator::CalibratorCredentials calCreds { kCalBadge, calCap };
+    dreadnought::colour::CalibrationLut updatedLut = dreadnought::calibrator::makeIdentityTable();
+    updatedLut.vcgtRed[0]                          = data[15];
+    assert(dreadnought::calibrator::bindOutputTable(calMap, outId, calAuth, calCreds, updatedLut));
     const auto retSummary = dreadnought::supervision::retainOnCalibratorExit(calGuard, calMap);
     assert(retSummary.allGenerationsIntact);
+    assert(dreadnought::calibrator::clearOutputTable(calMap, outId));
+    assert(calGuard.restorePinnedOutputs(calMap, calAuth, calCreds) == 1U);
+    dreadnought::calibrator::CalibrationSnapshot restoredSnap { };
+    assert(dreadnought::calibrator::lookupOutputTable(calMap, outId, restoredSnap));
+    assert(restoredSnap.table.vcgtRed[0] == data[15]);
+
+    dreadnought::wm::ConfigureNegotiator negotiator { };
+    dreadnought::isolation::InputFocusRouter focusRouter { };
+    dreadnought::supervision::OrphanTransactionCleaner cleaner { };
+    const auto cleanupSummary
+        = dreadnought::supervision::reconcileAfterWmExit(cleaner, negotiator, focusRouter, survival);
+    assert(cleanupSummary.resolvedFocusSurfaceId == rec.surfaceId);
+
+    // Near-UINT64_MAX timestamps must saturate instead of wrapping backoff windows.
+    const auto supCap = dreadnought::isolation::mintDescriptor(
+        0U, 1ULL, kSupBadge, dreadnought::isolation::kRightManage, dreadnought::isolation::ObjectKind::Control);
+    const uint64_t nearMax = UINT64_MAX - static_cast<uint64_t>(data[15] % 200U);
+    const auto sched       = dreadnought::supervision::requestSupervisedRestart(
+        supervisor, kSupBadge, supCap, dreadnought::supervision::SupervisedRole::WindowManager, nearMax);
+    assert(sched.decision == dreadnought::supervision::SupervisorDecision::Scheduled);
+    dreadnought::supervision::SupervisedSlotState slotState { };
+    assert(supervisor.inspectSlot(dreadnought::supervision::SupervisedRole::WindowManager, slotState));
+    assert(slotState.nextAllowedRestartMs >= nearMax);
     return 0;
 }

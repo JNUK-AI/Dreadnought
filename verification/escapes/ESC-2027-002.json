@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-002",
+  "project": "dreadnought",
+  "observed_revision": "700c3e15363474b2c1ba301731c2b9c5c5f9c8cd",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Capability, shortcut, and raw input interfaces reject out-of-range enum values, track up to kMaxShortcuts concurrent intercepted keys, and suppress unmatched KeyUp delivery.",
+  "actual_behaviour": "CapabilityDescriptor accepted ObjectKind values above Control, ShortcutRegistry and ShortcutArbitrator accepted invalid ShortcutOwnerKind values that bypassed client checks, kMaxActiveShortcutKeys was capped at 8, and InputFocusRouter delivered unmatched KeyUp events and invalid InputEventKind values.",
+  "reproduction": "Mint a descriptor with ObjectKind(99), arbitrate a shortcut with ShortcutOwnerKind(9), or send KeyUp(99) and InputEventKind(9) to InputFocusRouter.",
+  "severity": "high",
+  "violated_obligation": "REQ-DS-002-06",
+  "primary_cause": "ESC-TEST",
+  "secondary_causes": ["ESC-BOUND", "ESC-PROOF"],
+  "exposure_class": "pre_release",
+  "previous_state": "validated",
+  "state": "closed",
+  "disposition": "prevented",
+  "disposition_rationale": "Added explicit enum bounds checks across isolation headers, raised kMaxActiveShortcutKeys to kMaxShortcuts, cleared delivered and targetSurfaceId on unmatched KeyUp events, updated Z3, fuzz, and host tests, and enabled Vanguard MISRA-M23-045.",
+  "verification_link": "tests/host/TestPhase002Isolation.cpp",
+  "evidence_refs": [
+    "include/dreadnought/isolation/CapabilityDescriptor.hpp",
+    "include/dreadnought/isolation/ShortcutRegistry.hpp",
+    "include/dreadnought/isolation/ShortcutArbitrator.hpp",
+    "include/dreadnought/isolation/ShortcutDispatcher.hpp",
+    "include/dreadnought/isolation/InputFocusRouter.hpp",
+    "verification/smt/REQ-DS-002-06.py",
+    "tests/fuzz/FuzzIsolation.cpp"
+  ]
+}

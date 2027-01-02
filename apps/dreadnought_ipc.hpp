@@ -7,10 +7,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <fcntl.h>
 #include <span>
 #include <string>
 #include <string_view>
+#include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/time.h>
 #include <sys/un.h>
 #include <unistd.h>
 
@@ -367,7 +371,65 @@ struct PeerCred {
     return true;
 }
 
-/// @brief Bind and listen on an `AF_UNIX` stream socket at `path`.
+/// @brief Validate a `POSIX` shared-memory object name against traversal and bad characters.
+/// @param shmName Candidate `POSIX` shared-memory object name.
+/// @return True when the name starts with `/` and contains safe path-component bytes.
+[[nodiscard]] inline bool isValidShmName(std::string_view shmName) noexcept
+{
+    if ((shmName.size() < 2U) || (shmName.size() > 63U) || (shmName.front() != '/')) {
+        return false;
+    }
+    for (size_t i = 1U; i < shmName.size(); ++i) {
+        const char ch = shmName[i];
+        const bool ok = ((ch >= 'A') && (ch <= 'Z')) || ((ch >= 'a') && (ch <= 'z')) || ((ch >= '0') && (ch <= '9'))
+            || (ch == '-') || (ch == '_') || (ch == '.');
+        if (!ok) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// @brief Apply bounded socket receive and send timeouts on a connected peer descriptor.
+/// @param fd Connected `AF_UNIX` peer descriptor.
+/// @param timeoutMs Timeout limit in milliseconds.
+inline void configurePeerTimeouts(int fd, uint32_t timeoutMs) noexcept
+{
+    struct timeval tv { };
+    tv.tv_sec  = static_cast<time_t>(timeoutMs / 1000U);
+    tv.tv_usec = static_cast<suseconds_t>((timeoutMs % 1000U) * 1000U);
+    static_cast<void>(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)));
+    static_cast<void>(setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv)));
+}
+
+/// @brief Open a peer-owned regular `POSIX` shared-memory object verified to cover `minBytes`.
+/// @param shmName Candidate shared-memory name validated with `isValidShmName`.
+/// @param expectedUid Effective user identifier expected to own the object.
+/// @param minBytes Minimum byte length required for safe mapping.
+/// @return Read-only descriptor on success, or `-1` on validation failure.
+[[nodiscard]] inline int openVerifiedReadOnlyShm(
+    std::string_view shmName, uint32_t expectedUid, size_t minBytes) noexcept
+{
+    if (!isValidShmName(shmName)) {
+        return -1;
+    }
+    const std::string nameStr(shmName);
+    const int shmFd = shm_open(nameStr.c_str(), O_RDONLY | O_CLOEXEC, 0);
+    if (shmFd < 0) {
+        return -1;
+    }
+    struct stat st { };
+    const bool validStat = (fstat(shmFd, &st) == 0) && S_ISREG(st.st_mode)
+        && (static_cast<uint32_t>(st.st_uid) == expectedUid) && (st.st_size >= 0)
+        && (static_cast<size_t>(st.st_size) >= minBytes);
+    if (!validStat) {
+        static_cast<void>(close(shmFd));
+        return -1;
+    }
+    return shmFd;
+}
+
+/// @brief Bind and listen on an `AF_UNIX` stream socket at `path` with mode `0600`.
 /// @param path Socket filesystem path (unlinked first if present).
 /// @return Listening socket descriptor, or `-1` on error.
 [[nodiscard]] inline int listenUnixSocket(std::string_view path) noexcept
@@ -382,8 +444,14 @@ struct PeerCred {
     if (fd < 0) {
         return -1;
     }
+    static_cast<void>(fchmod(fd, 0600));
     if (bind(fd, reinterpret_cast<const struct sockaddr*>(&addr), sizeof(addr)) != 0) {
         static_cast<void>(close(fd));
+        return -1;
+    }
+    if (chmod(pathStr.c_str(), 0600) != 0) {
+        static_cast<void>(close(fd));
+        static_cast<void>(unlink(pathStr.c_str()));
         return -1;
     }
     if (listen(fd, 16) != 0) {

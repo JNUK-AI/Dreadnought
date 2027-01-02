@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-003",
+  "project": "dreadnought",
+  "observed_revision": "700c3e15363474b2c1ba301731c2b9c5c5f9c8cd",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Server-side decoration hit-testing and drawing, workspace split clamping, layout transactions, and focus policy updates remain overflow-free and validate enum and extent domains.",
+  "actual_behaviour": "SsdRenderer multiplied buttonSizePx by 3 and added borderWidthPx in uint32_t and omitted narrow-window Close hit-testing; HybridWorkspaceTree computed total * ratioMilli in uint32_t without validating SplitAxis; LayoutTransaction and ConfigureNegotiator skipped enum upper-bound validation.",
+  "reproduction": "Call SsdRenderer::hitTestChrome on a narrow titlebar (width 40, button 20) or with buttonSizePx 0x80000000, or call HybridWorkspaceTree::clampSplit(40000000, 500).",
+  "severity": "high",
+  "violated_obligation": "REQ-DS-007-04",
+  "primary_cause": "ESC-BOUND",
+  "secondary_causes": ["ESC-PROOF", "ESC-TEST"],
+  "exposure_class": "pre_release",
+  "previous_state": "validated",
+  "state": "closed",
+  "disposition": "prevented",
+  "disposition_rationale": "Promoted arithmetic to uint64_t, aligned narrow-window Close hit-testing with chooseInteriorColour, validated SplitAxis, LayoutOpKind, SetBounds extents, and FocusPolicyMode, strengthened Z3, ESBMC unsigned-overflow, fuzz, and host tests, and enabled Vanguard BMC_MISSING_OVERFLOW_CHECK.",
+  "verification_link": "tests/host/TestPhase006Wm.cpp",
+  "evidence_refs": [
+    "include/dreadnought/wm/SsdRenderer.hpp",
+    "include/dreadnought/wm/HybridWorkspaceTree.hpp",
+    "include/dreadnought/wm/LayoutTransaction.hpp",
+    "include/dreadnought/wm/ConfigureNegotiator.hpp",
+    "verification/smt/REQ-DS-007-04.py",
+    "verification/bmc/HybridWorkspaceTreeBmc.cpp",
+    "tests/fuzz/FuzzWm.cpp"
+  ]
+}

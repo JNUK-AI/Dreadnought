@@ -73,20 +73,20 @@ public:
     [[nodiscard]] constexpr FocusDelivery routeRawEvent(const RawInputEvent& event) noexcept
     {
         FocusDelivery result { };
-        if (m_focusedSurfaceId == 0U) {
+        if ((m_focusedSurfaceId == 0U) || (event.kind > InputEventKind::PointerButton)) {
             return result;
         }
-        result.delivered        = true;
-        result.targetSurfaceId  = m_focusedSurfaceId;
-        result.keyStateAccepted = true;
         if (event.kind == InputEventKind::KeyDown) {
             result.keyStateAccepted = m_keyState.recordKeyDown(m_focusedSurfaceId, event.keyCode);
             result.delivered        = result.keyStateAccepted;
         } else if (event.kind == InputEventKind::KeyUp) {
             result.keyStateAccepted = m_keyState.recordKeyUp(m_focusedSurfaceId, event.keyCode);
+            result.delivered        = result.keyStateAccepted;
         } else {
             result.keyStateAccepted = true;
+            result.delivered        = true;
         }
+        result.targetSurfaceId = result.delivered ? m_focusedSurfaceId : 0U;
         return result;
     }
 

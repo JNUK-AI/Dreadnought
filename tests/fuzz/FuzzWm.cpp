@@ -206,5 +206,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
     const dreadnought::wm::SsdChromeMetrics metrics { };
     static_cast<void>(dreadnought::wm::SsdRenderer::hitTestChrome(
         readU32(data, size, 0U) % 512U, readU32(data, size, 4U) % 64U, static_cast<uint32_t>(data[12]) * 4U, metrics));
+    const uint32_t bigTotal = readU32(data, size, 0U);
+    const uint32_t bigRatio = readU32(data, size, 4U);
+    const uint32_t share    = dreadnought::wm::HybridWorkspaceTree::clampSplit(bigTotal, bigRatio);
+    assert((bigTotal <= 1U) ? (share == bigTotal) : ((share >= 1U) && (share < bigTotal)));
+    const uint32_t narrowW = metrics.buttonSizePx + (data[13] % (metrics.buttonSizePx * 2U));
+    assert(dreadnought::wm::SsdRenderer::hitTestChrome(narrowW - 1U, 1U, narrowW, metrics)
+        == dreadnought::wm::SsdButtonKind::Close);
     return 0;
 }

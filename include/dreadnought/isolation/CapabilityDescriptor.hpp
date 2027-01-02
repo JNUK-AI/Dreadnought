@@ -120,7 +120,8 @@ struct CapabilityDescriptor {
 [[nodiscard]] constexpr bool validateDescriptor(
     const CapabilityDescriptor& descriptor, uint64_t callerBadge, uint32_t requiredRights) noexcept
 {
-    if ((descriptor.kind == ObjectKind::Invalid) || (descriptor.generation == 0ULL)) {
+    if ((descriptor.kind == ObjectKind::Invalid) || (descriptor.kind > ObjectKind::Control)
+        || (descriptor.generation == 0ULL)) {
         return false;
     }
     if ((descriptor.ownerBadge == 0ULL) || (callerBadge != descriptor.ownerBadge)) {

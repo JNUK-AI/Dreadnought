@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "escape_id": "ESC-2027-001",
+  "project": "dreadnought",
+  "observed_revision": "700c3e15363474b2c1ba301731c2b9c5c5f9c8cd",
+  "vanguard_revision": "4aaa70e59005e1c3584669ef3e1dd5796cb43840",
+  "environment": "native-linux-x86_64",
+  "expected_behaviour": "Calibration tile deduplication distinguishes every tile coordinate up to kMaxDimensionPx, and BackbufferCompositor rejects lower-overlapping scanout ranges, unsupported encodings, and duplicate dirty tiles before pixel mutation.",
+  "actual_behaviour": "CalibrationPipeline used stride 60 across 32 words so column 60 aliased row 1, and BackbufferCompositor missed lower-overlap scanout aliasing, used an encoding denylist, and allowed duplicate dirty tiles before blending.",
+  "reproduction": "Calibrate tile (3840, 0) and (0, 64) on a 61-column surface or pass a scanout pointer below target.pixels.data() that extends into the backbuffer.",
+  "severity": "high",
+  "violated_obligation": "REQ-DS-001-02",
+  "primary_cause": "ESC-BOUND",
+  "secondary_causes": ["ESC-PROOF", "ESC-TEST"],
+  "exposure_class": "pre_release",
+  "previous_state": "validated",
+  "state": "closed",
+  "disposition": "prevented",
+  "disposition_rationale": "Widened tile bitsets to 256x256 (1024 words) with lazy reset, capped frame extents at kMaxDimensionPx, enforced full interval-overlap checks, allowlisted PixelEncodingKind, deduplicated dirty tiles before mutation, strengthened Z3/ESBMC/fuzz/host tests, and enabled Vanguard MISRA-M23-045.",
+  "verification_link": "tests/host/TestPhase004Colour.cpp",
+  "evidence_refs": [
+    "include/dreadnought/colour/CalibrationPipeline.hpp",
+    "include/dreadnought/compositor/BackbufferCompositor.hpp",
+    "verification/smt/REQ-DS-001-02.py",
+    "verification/bmc/BackbufferCompositorBmc.cpp",
+    "tests/fuzz/FuzzCompositor.cpp"
+  ]
+}

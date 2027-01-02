@@ -61,7 +61,7 @@ package DreadnoughtArchitecture {
         doc /* Portable protocol, colour, isolation, transport, compositor, WM, supervision, and accessibility conformance suite runner. */
     }
 
-    part def DreadnoughtPhase001System {
+    part def DreadnoughtDisplaySystem {
         doc /* Top-level composition wiring the architecture DAG and all eleven Dreadnought modules. */
         part dag : ModuleDagSpec;
         part proto : ProtoModule;
@@ -77,5 +77,5 @@ package DreadnoughtArchitecture {
         part conformance : ConformanceModule;
     }
 
-    part dreadnoughtPhase001 : DreadnoughtPhase001System;
+    part dreadnoughtSystem : DreadnoughtDisplaySystem;
 }

@@ -158,6 +158,9 @@ TEST(Phase008Unit, KeyboardNavigatorFocusWorkspaceMoveAndResize)
     const PixelRect32 sample { 10, 10, 100U, 100U };
     EXPECT_EQ(KeyboardNavigator::applyClampedMove(sample, 5, 5, tinyOut).width, 100U);
     EXPECT_EQ(KeyboardNavigator::applyClampedResize(sample, 5, 5, tinyOut).width, 100U);
+    const PixelRect32 overflowOut { 2147483640, 0, 100U, 100U };
+    EXPECT_EQ(KeyboardNavigator::applyClampedMove(sample, 5, 5, overflowOut).x, 10);
+    EXPECT_EQ(KeyboardNavigator::applyClampedResize(sample, 5, 5, overflowOut).width, 100U);
 }
 
 TEST(Phase008Unit, AccessibleThemeContrastMathsAndZeroMotionValidation)
@@ -215,6 +218,8 @@ TEST(Phase008Unit, SemanticSurfaceTreeAuthorisationAndTitleSanitisation)
 
     SemanticSurfaceTree tree { kReaderBadge };
     EXPECT_FALSE(tree.upsertSurface(0U, SurfaceRole::Toplevel, PixelRect32 { 0, 0, 100U, 100U }, "bad"));
+    EXPECT_FALSE(tree.upsertSurface(3U, SurfaceRole::Invalid, PixelRect32 { 0, 0, 100U, 100U }, "bad"));
+    EXPECT_FALSE(tree.upsertSurface(3U, static_cast<SurfaceRole>(99U), PixelRect32 { 0, 0, 100U, 100U }, "bad"));
     ASSERT_TRUE(tree.upsertSurface(1U, SurfaceRole::Toplevel, PixelRect32 { 0, 0, 800U, 600U }, "Bridge"));
     ASSERT_TRUE(tree.upsertSurface(1U, SurfaceRole::Dialog, PixelRect32 { 10, 10, 640U, 480U }, "Bridge\x1b[31m!"));
     ASSERT_TRUE(tree.upsertSurface(2U, SurfaceRole::Popup, PixelRect32 { 20, 20, 200U, 120U }, "Menu"));

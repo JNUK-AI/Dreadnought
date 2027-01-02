@@ -1,4 +1,4 @@
-// @esbmc-extra-flags: --unwind 6
+// @esbmc-extra-flags: --unwind 6 --overflow-check --unsigned-overflow-check
 // @esbmc-no-irep2-adjust
 #include "dreadnought/proto/OutputGeometryWire.hpp"
 #include "dreadnought/wm/HybridWorkspaceTree.hpp"
@@ -12,6 +12,8 @@ int main()
 {
     const uint32_t symTotal = __VERIFIER_nondet_uint();
     const uint32_t symRatio = __VERIFIER_nondet_uint();
+    const uint32_t anyShare = dreadnought::wm::HybridWorkspaceTree::clampSplit(symTotal, symRatio);
+    assert((symTotal <= 1U) ? (anyShare == symTotal) : ((anyShare >= 1U) && (anyShare < symTotal)));
     if ((symTotal >= dreadnought::wm::kMinTileExtentPx) && (symTotal <= dreadnought::proto::kMaxDimensionPx)
         && (symRatio >= 100U) && (symRatio <= 900U)) {
         const uint32_t share = dreadnought::wm::HybridWorkspaceTree::clampSplit(symTotal, symRatio);

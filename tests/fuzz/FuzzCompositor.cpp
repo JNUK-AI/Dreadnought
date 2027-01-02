@@ -119,5 +119,34 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
         assert(((tiles[0].x % 64) == 0) && ((tiles[0].y % 64) == 0));
     }
     assert(scanout[0] == 0xFFAA5500U);
+
+    // Lower-overlap scanout pointer and invalid PixelEncodingKind must always be rejected.
+    std::array<uint32_t, 3U> overlapBuf { 0xFF112233U, 0U, 0U };
+    dreadnought::compositor::BackbufferTarget overlapTarget {
+        1U,
+        std::span<uint32_t>(overlapBuf.data() + 1U, 2U),
+        overlapBuf.data(),
+        1U,
+        2U,
+        1U,
+    };
+    std::array<dreadnought::proto::PixelRect32, 1U> singleTile { { dreadnought::proto::PixelRect32 { 0, 0, 1U, 1U } } };
+    assert(!dreadnought::compositor::compositeDirtyTiles(comp, overlapTarget,
+        dreadnought::compositor::DirtyTileBatchInput {
+            std::span<const dreadnought::compositor::SurfaceLayerView>(layers.data(), 1U),
+            std::span<const dreadnought::proto::PixelRect32>(singleTile.data(), 1U),
+            &snap,
+            2ULL,
+        },
+        out));
+    layers[0].encoding = static_cast<dreadnought::colour::PixelEncodingKind>(3U + (data[8] % 20U));
+    assert(!dreadnought::compositor::compositeDirtyTiles(comp, target,
+        dreadnought::compositor::DirtyTileBatchInput {
+            std::span<const dreadnought::compositor::SurfaceLayerView>(layers.data(), 1U),
+            std::span<const dreadnought::proto::PixelRect32>(singleTile.data(), 1U),
+            &snap,
+            3ULL,
+        },
+        out));
     return 0;
 }

@@ -171,9 +171,9 @@ private:
             >> 16U)... };
     }
 
-    /// @brief Return true when active scanout does not alias any pixel in `target`.
+    /// @brief Return true when active scanout does not overlap any pixel in `target`.
     /// @param target Off-screen backbuffer descriptor.
-    /// @return True when `activeScanoutPtr` lies outside `[data, data + size)`.
+    /// @return True when both buffers occupy disjoint address ranges.
     [[nodiscard]] static constexpr bool isAliasFree(const BackbufferTarget& target) noexcept
     {
         if ((target.activeScanoutPtr == nullptr) || target.pixels.empty()) {
@@ -182,13 +182,29 @@ private:
         if consteval {
             return target.activeScanoutPtr != target.pixels.data();
         } else {
-            const std::uintptr_t dstStart = std::bit_cast<std::uintptr_t>(target.pixels.data());
-            const std::uintptr_t dstEnd   = dstStart + target.pixels.size_bytes();
-            const std::uintptr_t scanPtr  = std::bit_cast<std::uintptr_t>(target.activeScanoutPtr);
-            const bool afterStart         = scanPtr >= dstStart;
-            const bool beforeEnd          = scanPtr < dstEnd;
-            return !(afterStart && beforeEnd);
+            const std::uintptr_t dstStart  = std::bit_cast<std::uintptr_t>(target.pixels.data());
+            const std::uintptr_t dstEnd    = dstStart + target.pixels.size_bytes();
+            const std::uintptr_t scanStart = std::bit_cast<std::uintptr_t>(target.activeScanoutPtr);
+            const uint64_t scanBytes       = static_cast<uint64_t>(target.stridePixels)
+                * static_cast<uint64_t>(target.heightPx) * static_cast<uint64_t>(sizeof(uint32_t));
+            const std::uintptr_t scanEnd = (scanBytes <= static_cast<uint64_t>(UINTPTR_MAX - scanStart))
+                ? (scanStart + static_cast<std::uintptr_t>(scanBytes))
+                : UINTPTR_MAX;
+            const bool overlaps          = (scanStart < dstEnd) && (scanEnd > dstStart);
+            return !overlaps;
         }
+    }
+
+    /// @brief Validate target buffer identifier, bounded dimensions, and scanline stride.
+    /// @param target Off-screen backbuffer descriptor.
+    /// @return True when target geometry satisfies protocol bounds.
+    [[nodiscard]] static constexpr bool isTargetGeometryValid(const BackbufferTarget& target) noexcept
+    {
+        if ((target.bufferId == 0U) || (target.widthPx == 0U) || (target.heightPx == 0U)) {
+            return false;
+        }
+        return (target.widthPx <= proto::kMaxDimensionPx) && (target.heightPx <= proto::kMaxDimensionPx)
+            && (target.stridePixels >= target.widthPx);
     }
 
     /// @brief Validate target buffers, scanout non-aliasing, layer count, and snapshot.
@@ -198,15 +214,12 @@ private:
     [[nodiscard]] static constexpr bool validateInputs(
         const BackbufferTarget& target, const DirtyTileBatchInput& input) noexcept
     {
-        if ((target.bufferId == 0U) || (target.widthPx == 0U) || (target.heightPx == 0U)) {
-            return false;
-        }
-        if ((target.stridePixels < target.widthPx) || (input.frameSequence == 0ULL) || (!isAliasFree(target))) {
+        if ((!isTargetGeometryValid(target)) || (input.frameSequence == 0ULL)) {
             return false;
         }
         const uint64_t required = static_cast<uint64_t>(target.stridePixels) * static_cast<uint64_t>(target.heightPx);
-        if ((static_cast<uint64_t>(target.pixels.size()) < required) || (input.layers.size() > kMaxCompositeLayers)
-            || input.dirtyTiles.empty()) {
+        if ((static_cast<uint64_t>(target.pixels.size()) < required) || (!isAliasFree(target))
+            || (input.layers.size() > kMaxCompositeLayers) || input.dirtyTiles.empty()) {
             return false;
         }
         return (input.calibration != nullptr) && (input.calibration->generation != 0ULL);
@@ -220,7 +233,8 @@ private:
         if ((layer.widthPx == 0U) || (layer.heightPx == 0U) || (layer.stridePixels < layer.widthPx)) {
             return false;
         }
-        if (layer.encoding == colour::PixelEncodingKind::Invalid) {
+        if ((layer.encoding != colour::PixelEncodingKind::A8R8G8B8)
+            && (layer.encoding != colour::PixelEncodingKind::A2R10G10B10)) {
             return false;
         }
         const uint64_t required = static_cast<uint64_t>(layer.stridePixels) * static_cast<uint64_t>(layer.heightPx);
@@ -377,6 +391,38 @@ private:
         }
     }
 
+    /// @brief Reject out-of-bounds or duplicate dirty tiles before modifying target pixels.
+    /// @param target Off-screen backbuffer descriptor.
+    /// @param dirtyTiles Candidate dirty tile rectangles for the active frame.
+    /// @return True when every dirty tile lies in bounds and appears exactly once.
+    [[nodiscard]] constexpr bool validateAndDeduplicateTiles(
+        const BackbufferTarget& target, std::span<const proto::PixelRect32> dirtyTiles) noexcept
+    {
+        if (m_batchHasSeen) {
+            m_batchTileSeen.fill(0ULL);
+            m_batchHasSeen = false;
+        }
+        for (size_t t = 0U; t < dirtyTiles.size(); ++t) {
+            if (!isTileInTarget(target, dirtyTiles[t])) {
+                return false;
+            }
+            const uint32_t tx = static_cast<uint32_t>(dirtyTiles[t].x) / colour::kCalibrationTilePx;
+            const uint32_t ty = static_cast<uint32_t>(dirtyTiles[t].y) / colour::kCalibrationTilePx;
+            if ((tx >= 256U) || (ty >= 256U)) {
+                return false;
+            }
+            const size_t index = (static_cast<size_t>(ty) << 8U) | static_cast<size_t>(tx);
+            const size_t word  = index >> 6U;
+            const uint64_t bit = 1ULL << (index & 63U);
+            if ((m_batchTileSeen[word] & bit) != 0ULL) {
+                return false;
+            }
+            m_batchTileSeen[word] |= bit;
+            m_batchHasSeen = true;
+        }
+        return true;
+    }
+
     /// @brief Validate all layers and tiles before blending and calibrating sequentially.
     /// @param target Off-screen backbuffer descriptor.
     /// @param input Layer stack, dirty tiles, and calibration snapshot.
@@ -390,10 +436,8 @@ private:
                 return false;
             }
         }
-        for (size_t t = 0U; t < input.dirtyTiles.size(); ++t) {
-            if (!isTileInTarget(target, input.dirtyTiles[t])) {
-                return false;
-            }
+        if (!validateAndDeduplicateTiles(target, input.dirtyTiles)) {
+            return false;
         }
         for (size_t t = 0U; t < input.dirtyTiles.size(); ++t) {
             const proto::PixelRect32 tile = input.dirtyTiles[t];
@@ -411,6 +455,10 @@ private:
     colour::CalibrationPipeline m_calibration { };
     /// @brief Cumulative count of completed off-screen composited frames.
     uint64_t m_completedFrames { 0ULL };
+    /// @brief Fixed `65536`-bit batch deduplication table checked before blending.
+    std::array<uint64_t, 1024U> m_batchTileSeen { };
+    /// @brief True when `m_batchTileSeen` holds at least one marked tile bit.
+    bool m_batchHasSeen { false };
 };
 
 /// @brief Delegate one off-screen dirty-tile composition pass to `compositor`.

@@ -88,7 +88,7 @@ public:
     [[nodiscard]] constexpr bool upsertSurface(
         uint32_t surfaceId, wm::SurfaceRole role, const proto::PixelRect32& bounds, std::string_view rawTitle) noexcept
     {
-        if ((surfaceId == 0U) || (bounds.width == 0U) || (bounds.height == 0U)) {
+        if ((surfaceId == 0U) || (role >= wm::SurfaceRole::Invalid) || (bounds.width == 0U) || (bounds.height == 0U)) {
             return false;
         }
         SemanticNode node { surfaceId, role, bounds, 1U, { }, 0U, (surfaceId == m_focusedSurfaceId) };

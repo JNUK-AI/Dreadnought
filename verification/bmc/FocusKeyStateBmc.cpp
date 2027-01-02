@@ -7,8 +7,8 @@
 extern "C" uint32_t __VERIFIER_nondet_uint(void);
 
 using dreadnought::isolation::FocusKeyState;
-using dreadnought::isolation::kMaxPressedKeys;
 using dreadnought::isolation::KeyReleaseBatch;
+using dreadnought::isolation::kMaxPressedKeys;
 
 int main()
 {

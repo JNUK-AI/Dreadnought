@@ -65,6 +65,8 @@ TEST(Phase002Unit, CapabilityAttenuationAndValidation)
     CapabilityDescriptor badKind = root;
     badKind.kind                 = ObjectKind::Invalid;
     EXPECT_FALSE(validateDescriptor(badKind, kClientA, kRightRead));
+    CapabilityDescriptor outOfRangeKind = mintDescriptor(0U, 1ULL, kClientA, kRightRead, static_cast<ObjectKind>(99U));
+    EXPECT_FALSE(validateDescriptor(outOfRangeKind, kClientA, kRightRead));
 
     CapabilityDescriptor badBadge = root;
     badBadge.ownerBadge           = 0ULL;
@@ -136,6 +138,11 @@ TEST(Phase002Unit, ShortcutRegistryAndArbitrationPrecedence)
     const ShortcutBinding dupId { 3U, kClientA, ShortcutOwnerKind::Client, ShortcutChord { 4U, 31U }, true, false };
     EXPECT_EQ(arbitrator.arbitrateRegistration(registry, kBrokerBadge, dupId, preempted),
         ArbitrationStatus::RejectedInvalidChord);
+    const ShortcutBinding badOwnerKind { 9U, kClientA, static_cast<ShortcutOwnerKind>(9U), ShortcutChord { 4U, 32U },
+        true, false };
+    EXPECT_EQ(arbitrator.arbitrateRegistration(registry, kBrokerBadge, badOwnerKind, preempted),
+        ArbitrationStatus::RejectedInvalidChord);
+    EXPECT_FALSE(registry.insertConsented(kBrokerBadge, badOwnerKind));
     EXPECT_FALSE(registry.insertConsented(kBrokerBadge, dupId));
     EXPECT_FALSE(registry.revokeShortcut(kClientA, 3U));
     EXPECT_FALSE(registry.revokeShortcut(kBrokerBadge, 999U));
@@ -241,7 +248,12 @@ TEST(Phase002Integration, FocusSwitchReleasesKeysBeforeNewRouting)
     EXPECT_TRUE(router.routeRawEvent(RawInputEvent { InputEventKind::KeyDown, 18U, 0, 0 }).keyStateAccepted);
     EXPECT_EQ(router.pressedKeyCount(), 2U);
     EXPECT_TRUE(router.routeRawEvent(RawInputEvent { InputEventKind::KeyUp, 17U, 0, 0 }).keyStateAccepted);
-    EXPECT_FALSE(router.routeRawEvent(RawInputEvent { InputEventKind::KeyUp, 99U, 0, 0 }).keyStateAccepted);
+    const FocusDelivery unmatchedUp = router.routeRawEvent(RawInputEvent { InputEventKind::KeyUp, 99U, 0, 0 });
+    EXPECT_FALSE(unmatchedUp.keyStateAccepted);
+    EXPECT_FALSE(unmatchedUp.delivered);
+    EXPECT_EQ(unmatchedUp.targetSurfaceId, 0U);
+    const FocusDelivery badEvent = router.routeRawEvent(RawInputEvent { static_cast<InputEventKind>(9U), 10U, 0, 0 });
+    EXPECT_FALSE(badEvent.delivered);
     EXPECT_TRUE(router.routeRawEvent(RawInputEvent { InputEventKind::PointerButton, 1U, 12, 34 }).delivered);
 
     const KeyReleaseBatch switched = router.setFocusedSurface(2U);
@@ -288,6 +300,7 @@ TEST(Phase002Fault, CapacityExhaustionAndKeyOverflowRecoverCleanly)
     EXPECT_EQ(arbitrator.arbitrateRegistration(shortcuts, kBrokerBadge, overflow, preempted),
         ArbitrationStatus::CapacityExhausted);
     EXPECT_FALSE(shortcuts.insertConsented(kBrokerBadge, overflow));
+    EXPECT_EQ(dreadnought::isolation::kMaxActiveShortcutKeys, kMaxShortcuts);
 
     FocusKeyState keys { };
     EXPECT_FALSE(keys.recordKeyDown(1U, 10U));

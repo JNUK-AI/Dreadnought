@@ -20,7 +20,7 @@ int main()
 {
     static_assert(sizeof(OutputModeWire) == 24U);
 
-    OutputModeWire mode {};
+    OutputModeWire mode { };
     mode.outputId    = __VERIFIER_nondet_uint();
     mode.widthPx     = __VERIFIER_nondet_uint();
     mode.heightPx    = __VERIFIER_nondet_uint();

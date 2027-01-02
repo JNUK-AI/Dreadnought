@@ -91,7 +91,7 @@ public:
     /// @return True when capacity and surface identifier validation pass.
     [[nodiscard]] static constexpr bool appendOp(LayoutTransaction& tx, const LayoutOp& operation) noexcept
     {
-        if ((operation.surfaceId == 0U) || (tx.opCount >= kMaxLayoutOpsPerTx)) {
+        if ((!isValidOp(operation)) || (tx.opCount >= kMaxLayoutOpsPerTx)) {
             return false;
         }
         tx.ops[tx.opCount] = operation;
@@ -118,12 +118,7 @@ public:
             return false;
         }
         for (size_t i = 0U; i < tx.opCount; ++i) {
-            const LayoutOp& op = tx.ops[i];
-            if (op.surfaceId == 0U) {
-                ++m_rejectedCount;
-                return false;
-            }
-            if ((op.kind == LayoutOpKind::SetBounds) && ((op.bounds.width == 0U) || (op.bounds.height == 0U))) {
+            if (!isValidOp(tx.ops[i])) {
                 ++m_rejectedCount;
                 return false;
             }
@@ -167,6 +162,17 @@ public:
     }
 
 private:
+    /// @brief Validate operation kind, target surface identifier, and `SetBounds` extent.
+    /// @param op Candidate layout operation record.
+    /// @return True when operation fields satisfy protocol limits.
+    [[nodiscard]] static constexpr bool isValidOp(const LayoutOp& op) noexcept
+    {
+        if ((op.surfaceId == 0U) || (op.kind > LayoutOpKind::RaiseSurface)) {
+            return false;
+        }
+        return (op.kind != LayoutOpKind::SetBounds) || ((op.bounds.width > 0U) && (op.bounds.height > 0U));
+    }
+
     /// @brief Highest accepted layout transaction serial committed so far.
     TransactionSerial m_lastCommittedSerial { 0ULL };
     /// @brief Most recent surface identifier requested for focus.

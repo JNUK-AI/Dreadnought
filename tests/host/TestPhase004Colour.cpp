@@ -289,6 +289,20 @@ TEST(Phase004Unit, TileCalibrationAndStoreBasics)
     EXPECT_EQ(pipeline.activeGeneration(), 1ULL);
     EXPECT_EQ(pipeline.totalPixelsCalibrated(), static_cast<uint64_t>(3U * kCalibrationTilePx * kCalibrationTilePx));
     EXPECT_TRUE(pipeline.finishScanout());
+
+    // 61-column wide frame must distinguish (3840, 0) from (0, 64) without stride-60 aliasing.
+    constexpr uint32_t kCols61 = 61U * kCalibrationTilePx;
+    std::vector<uint32_t> wide61(static_cast<size_t>(kCols61) * 2U * kCalibrationTilePx, 0U);
+    FrameSurfaceView wide61View { std::span<uint32_t>(wide61.data(), wide61.size()), kCols61, 2U * kCalibrationTilePx,
+        kCols61 };
+    ASSERT_TRUE(pipeline.beginFrame(2ULL, 2U));
+    ASSERT_TRUE(applyTileCalibration(
+        pipeline, wide61View, PixelRect32 { 60 * 64, 0, kCalibrationTilePx, kCalibrationTilePx }, store.activeTable()));
+    EXPECT_EQ(pipeline.calibratedTiles(), 1U);
+    ASSERT_TRUE(applyTileCalibration(
+        pipeline, wide61View, PixelRect32 { 0, 64, kCalibrationTilePx, kCalibrationTilePx }, store.activeTable()));
+    EXPECT_EQ(pipeline.calibratedTiles(), 2U);
+    EXPECT_TRUE(pipeline.finishScanout());
 }
 
 TEST(Phase004Integration, PerOutputIndependentCalibrationTables)

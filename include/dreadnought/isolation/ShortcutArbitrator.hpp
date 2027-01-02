@@ -51,7 +51,10 @@ public:
         if (!candidate.consented) {
             return ArbitrationStatus::RejectedUnconsented;
         }
-        if ((candidate.shortcutId == 0U) || (candidate.ownerBadge == 0ULL) || !isValidChord(candidate.chord)) {
+        const bool ownerKindOk = (candidate.ownerKind == ShortcutOwnerKind::Client)
+            || (candidate.ownerKind == ShortcutOwnerKind::WindowManager);
+        if (!ownerKindOk || (candidate.shortcutId == 0U) || (candidate.ownerBadge == 0ULL)
+            || !isValidChord(candidate.chord)) {
             return ArbitrationStatus::RejectedInvalidChord;
         }
         ShortcutBinding existing { };
